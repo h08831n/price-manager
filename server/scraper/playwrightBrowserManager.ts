@@ -46,10 +46,20 @@ export async function getPlaywrightBrowser(): Promise<Browser> {
         errMsg.includes('playwright install');
 
       if (isMissingExecutable) {
-        console.warn('Playwright Chromium executable not found. Attempting automatic installation...');
+        console.warn('Playwright Chromium executable not found. Attempting non-blocking installation...');
         try {
-          const { execSync } = await import('child_process');
-          execSync('npx playwright install chromium', { stdio: 'inherit' });
+          const { spawn } = await import('child_process');
+          await new Promise<void>((resolve, reject) => {
+            const child = spawn('npx', ['playwright', 'install', 'chromium'], {
+              stdio: 'inherit',
+              shell: false
+            });
+            child.on('error', reject);
+            child.on('close', (code) => {
+              if (code === 0) resolve();
+              else reject(new Error(`playwright install exited with code ${code}`));
+            });
+          });
           console.log('Playwright Chromium installed successfully. Retrying browser launch...');
 
           const browser = await chromium.launch({

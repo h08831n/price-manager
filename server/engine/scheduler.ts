@@ -13,10 +13,10 @@ export class SchedulerWorker {
       this.tick().catch((err) => console.error('Scheduler tick error:', err));
     }, intervalMs);
 
-    // Initial check shortly after startup
+    // Initial check shortly after startup (after server warm-up settles)
     setTimeout(() => {
       this.tick().catch((err) => console.error('Initial scheduler tick error:', err));
-    }, 5000);
+    }, 15000);
   }
 
   public stop() {
