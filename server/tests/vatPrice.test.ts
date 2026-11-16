@@ -2,6 +2,7 @@ import { db } from '../db/database';
 import { executePriceTable, recalculateProductPrices } from '../engine/tableExecution';
 import { syncProductsToDestination } from '../wordpress/client';
 import { tableConfigService } from '../engine/tableConfigService';
+import { roundUpTo50, calculatePriceWithVat } from '../engine/priceGuard';
 
 let passed = 0;
 let failed = 0;
@@ -146,6 +147,31 @@ export async function runVatPriceTests() {
     typeof tableAfterEmpty?.last_update_time === 'number' && tableAfterEmpty.last_update_time >= newBeforeTime,
     'publishTableToWordPress with 0 products still updates last_update_time'
   );
+
+  // 8. Test roundUpTo50 and calculatePriceWithVat (nearest multiple of 50 Toman, ceiling)
+  assert(roundUpTo50(780) === 800, 'roundUpTo50(780) === 800');
+  assert(roundUpTo50(730) === 750, 'roundUpTo50(730) === 750');
+  assert(roundUpTo50(750) === 750, 'roundUpTo50(750) === 750');
+  assert(roundUpTo50(168799.4) === 168800, 'roundUpTo50(168799.4) === 168800');
+  assert(calculatePriceWithVat(153454, 10) === 168800, 'calculatePriceWithVat(153454, 10%) === 168800');
+  assert(calculatePriceWithVat(153500, 10) === 168850, 'calculatePriceWithVat(153500, 10%) === 168850');
+  assert(calculatePriceWithVat(40000, 10) === 44000, 'calculatePriceWithVat(40000, 10%) === 44000');
+  assert(calculatePriceWithVat(730, 0) === 750, 'calculatePriceWithVat(730, 0%) === 750');
+
+  // Verify recalculateProductPrices applies roundUpTo50 to price_with_vat
+  const sel = schema.product_selectors.find((s) => s.product_id === 9901 && s.table_source_id === 9901);
+  if (sel) {
+    sel.last_parsed_price = 153954;
+  }
+  const tbl = schema.price_tables.find((t) => t.id === 9901);
+  if (tbl) {
+    tbl.vat_percent = 10;
+    tbl.default_price_adjustment = -500;
+  }
+  recalculateProductPrices(9901);
+  const roundedProd = schema.products.find((p) => p.id === 9901);
+  assert(roundedProd?.current_price === 153454, 'recalculateProductPrices applies table offset (-500) => 153454');
+  assert(roundedProd?.price_with_vat === 168800, 'recalculateProductPrices rounds VAT price up to 50 => 168800');
 
   console.log(`\n🎉 VAT Price & Last Update Time Test Results: ${passed} Passed, ${failed} Failed\n`);
   if (failed > 0) throw new Error(`${failed} tests failed!`);

@@ -63,7 +63,9 @@
       "vat_percent": 10,
       "destination_id": 1,
       "sync_status": "SYNCED",
-      "last_synced_at": "2026-10-24T19:55:48.017Z"
+      "last_synced_at": "2026-11-16T12:11:59.971Z",
+      "last_update_time": 1794831119,
+      "cache_version": 3
     },
     {
       "id": 2,
@@ -145,9 +147,9 @@
       "manual_product_ids": [],
       "product_by_attr": [],
       "product_by_attr_company": false,
-      "last_update_time": 1794468992,
-      "cache_version": 10,
-      "last_synced_at": "2026-11-12T07:36:32.377Z",
+      "last_update_time": 1794831596,
+      "cache_version": 2,
+      "last_synced_at": "2026-11-16T12:19:56.104Z",
       "sync_status": "SYNCED"
     }
   ],
@@ -170,7 +172,7 @@
         "unit": "کیلوگرم"
       },
       "created_at": "2026-09-21T08:19:39.381Z",
-      "updated_at": "2026-10-10T09:47:25.476Z",
+      "updated_at": "2026-11-16T12:11:59.932Z",
       "raw_min_price": 57800,
       "effective_adjustment": 0,
       "price_adjustment": null,
@@ -178,7 +180,8 @@
       "margin_percent": 0,
       "destination_id": 1840,
       "sync_status": "SYNCED",
-      "last_synced_at": "2026-11-12T07:36:32.351Z"
+      "last_synced_at": "2026-11-12T07:36:32.351Z",
+      "price_with_vat": 63580
     },
     {
       "id": 2,
@@ -198,7 +201,7 @@
         "unit": "کیلوگرم"
       },
       "created_at": "2026-09-21T08:19:39.381Z",
-      "updated_at": "2026-10-10T09:47:25.476Z",
+      "updated_at": "2026-11-16T12:11:59.932Z",
       "raw_min_price": 58200,
       "effective_adjustment": 0,
       "price_adjustment": null,
@@ -206,7 +209,8 @@
       "margin_percent": 0,
       "destination_id": 1841,
       "sync_status": "SYNCED",
-      "last_synced_at": "2026-11-12T07:36:32.351Z"
+      "last_synced_at": "2026-11-12T07:36:32.351Z",
+      "price_with_vat": 64020
     },
     {
       "id": 3,
@@ -226,7 +230,7 @@
         "unit": "کیلوگرم"
       },
       "created_at": "2026-09-21T08:19:39.381Z",
-      "updated_at": "2026-10-10T09:47:25.476Z",
+      "updated_at": "2026-11-16T12:11:59.932Z",
       "raw_min_price": 58950,
       "effective_adjustment": 0,
       "price_adjustment": null,
@@ -234,7 +238,8 @@
       "margin_percent": 0,
       "destination_id": 1842,
       "sync_status": "SYNCED",
-      "last_synced_at": "2026-11-12T07:36:32.351Z"
+      "last_synced_at": "2026-11-12T07:36:32.351Z",
+      "price_with_vat": 64845
     },
     {
       "id": 4,
@@ -254,7 +259,7 @@
         "unit": "کیلوگرم"
       },
       "created_at": "2026-09-21T08:19:39.381Z",
-      "updated_at": "2026-10-10T09:47:25.476Z",
+      "updated_at": "2026-11-16T12:11:59.932Z",
       "raw_min_price": 60000,
       "effective_adjustment": 0,
       "price_adjustment": null,
@@ -262,7 +267,8 @@
       "margin_percent": 0,
       "destination_id": 1843,
       "sync_status": "SYNCED",
-      "last_synced_at": "2026-11-12T07:36:32.351Z"
+      "last_synced_at": "2026-11-12T07:36:32.351Z",
+      "price_with_vat": 66000
     },
     {
       "id": 5,
@@ -572,7 +578,8 @@
       "active": true,
       "recheck_enabled": false,
       "created_at": "2026-11-12T07:36:32.353Z",
-      "updated_at": "2026-11-12T07:36:32.353Z"
+      "updated_at": "2026-11-12T07:36:32.353Z",
+      "update_time_xpath": null
     }
   ],
   "product_selectors": [
@@ -586,9 +593,10 @@
       "created_at": "2026-09-21T08:19:39.381Z",
       "updated_at": "2026-10-10T09:47:09.375Z",
       "update_time_xpath": null,
-      "last_extracted_value": null,
-      "last_status": "NOT_FOUND",
-      "last_extracted_at": "2026-10-10T09:45:45.464Z"
+      "last_extracted_value": "120,409",
+      "last_status": "VALID",
+      "last_extracted_at": "2026-11-16T12:11:57.833Z",
+      "last_parsed_price": 120409
     },
     {
       "id": 2,
@@ -600,9 +608,10 @@
       "created_at": "2026-09-21T08:19:39.381Z",
       "updated_at": "2026-10-10T09:47:09.401Z",
       "update_time_xpath": null,
-      "last_extracted_value": null,
-      "last_status": "NOT_FOUND",
-      "last_extracted_at": "2026-10-10T09:45:49.361Z"
+      "last_extracted_value": "117,681",
+      "last_status": "VALID",
+      "last_extracted_at": "2026-11-16T12:11:57.844Z",
+      "last_parsed_price": 117681
     },
     {
       "id": 3,
@@ -614,9 +623,10 @@
       "created_at": "2026-09-21T08:19:39.381Z",
       "updated_at": "2026-10-10T09:47:09.429Z",
       "update_time_xpath": null,
-      "last_extracted_value": null,
-      "last_status": "NOT_FOUND",
-      "last_extracted_at": "2026-10-10T09:45:53.105Z"
+      "last_extracted_value": "111,318",
+      "last_status": "VALID",
+      "last_extracted_at": "2026-11-16T12:11:57.857Z",
+      "last_parsed_price": 111318
     },
     {
       "id": 4,
@@ -628,9 +638,10 @@
       "created_at": "2026-09-21T08:19:39.381Z",
       "updated_at": "2026-10-10T09:47:09.455Z",
       "update_time_xpath": null,
-      "last_extracted_value": null,
-      "last_status": "NOT_FOUND",
-      "last_extracted_at": "2026-10-10T09:45:56.731Z"
+      "last_extracted_value": "109,500",
+      "last_status": "VALID",
+      "last_extracted_at": "2026-11-16T12:11:57.869Z",
+      "last_parsed_price": 109500
     },
     {
       "id": 5,
@@ -644,7 +655,7 @@
       "update_time_xpath": null,
       "last_extracted_value": "۵۷,۸۰۰",
       "last_status": "VALID",
-      "last_extracted_at": "2026-10-09T20:15:12.922Z",
+      "last_extracted_at": "2026-11-16T12:11:58.088Z",
       "last_parsed_price": 57800
     },
     {
@@ -659,7 +670,7 @@
       "update_time_xpath": null,
       "last_extracted_value": "۵۸,۲۰۰",
       "last_status": "VALID",
-      "last_extracted_at": "2026-10-09T20:15:12.962Z",
+      "last_extracted_at": "2026-11-16T12:11:58.107Z",
       "last_parsed_price": 58200
     },
     {
@@ -674,7 +685,7 @@
       "update_time_xpath": null,
       "last_extracted_value": "۵۹,۲۰۰",
       "last_status": "VALID",
-      "last_extracted_at": "2026-10-09T20:15:13.005Z",
+      "last_extracted_at": "2026-11-16T12:11:58.121Z",
       "last_parsed_price": 59200
     },
     {
@@ -689,7 +700,7 @@
       "update_time_xpath": null,
       "last_extracted_value": "۶۰,۵۰۰",
       "last_status": "VALID",
-      "last_extracted_at": "2026-10-09T20:15:13.045Z",
+      "last_extracted_at": "2026-11-16T12:11:58.135Z",
       "last_parsed_price": 60500
     },
     {
@@ -748,7 +759,8 @@
       "update_time_xpath": null,
       "last_extracted_value": "58,100",
       "last_status": "VALID",
-      "last_extracted_at": "2026-09-28T16:42:13.425Z"
+      "last_extracted_at": "2026-11-16T12:11:58.175Z",
+      "last_parsed_price": 58100
     },
     {
       "id": 14,
@@ -762,7 +774,8 @@
       "update_time_xpath": null,
       "last_extracted_value": "58,600",
       "last_status": "VALID",
-      "last_extracted_at": "2026-09-28T16:42:13.442Z"
+      "last_extracted_at": "2026-11-16T12:11:58.191Z",
+      "last_parsed_price": 58600
     },
     {
       "id": 15,
@@ -776,7 +789,8 @@
       "update_time_xpath": null,
       "last_extracted_value": "58,950",
       "last_status": "VALID",
-      "last_extracted_at": "2026-09-28T16:42:13.459Z"
+      "last_extracted_at": "2026-11-16T12:11:58.205Z",
+      "last_parsed_price": 58950
     },
     {
       "id": 16,
@@ -790,7 +804,8 @@
       "update_time_xpath": null,
       "last_extracted_value": "60,000",
       "last_status": "VALID",
-      "last_extracted_at": "2026-09-28T16:42:13.475Z"
+      "last_extracted_at": "2026-11-16T12:11:58.213Z",
+      "last_parsed_price": 60000
     },
     {
       "id": 17,
@@ -798,12 +813,14 @@
       "post_id": 9901,
       "table_source_id": 9901,
       "price_xpath": "//div",
-      "last_status": "VALID",
-      "last_parsed_price": 40000,
+      "last_status": "INVALID",
+      "last_parsed_price": null,
       "active": true,
       "created_at": "2026-10-29T06:42:59.726Z",
       "updated_at": "2026-11-12T07:36:32.356Z",
-      "update_time_xpath": null
+      "update_time_xpath": null,
+      "last_extracted_value": "امروز ۱۰:۴۲",
+      "last_extracted_at": "2026-11-16T12:12:00.412Z"
     },
     {
       "id": 18,
@@ -811,12 +828,14 @@
       "post_id": 9901,
       "table_source_id": 9901,
       "price_xpath": "//div",
-      "last_status": "VALID",
-      "last_parsed_price": 40000,
+      "last_status": "INVALID",
+      "last_parsed_price": null,
       "active": true,
       "created_at": "2026-10-29T06:44:24.419Z",
       "updated_at": "2026-10-29T06:44:24.419Z",
-      "update_time_xpath": null
+      "update_time_xpath": null,
+      "last_extracted_value": "امروز ۱۰:۴۲",
+      "last_extracted_at": "2026-11-16T12:12:00.450Z"
     },
     {
       "id": 19,
@@ -824,12 +843,14 @@
       "post_id": 9901,
       "table_source_id": 9901,
       "price_xpath": "//div",
-      "last_status": "VALID",
-      "last_parsed_price": 40000,
+      "last_status": "INVALID",
+      "last_parsed_price": null,
       "active": true,
       "created_at": "2026-10-29T07:49:16.940Z",
       "updated_at": "2026-10-29T07:49:16.940Z",
-      "update_time_xpath": null
+      "update_time_xpath": null,
+      "last_extracted_value": "امروز ۱۰:۴۲",
+      "last_extracted_at": "2026-11-16T12:12:00.462Z"
     },
     {
       "id": 20,
@@ -837,12 +858,14 @@
       "post_id": 9901,
       "table_source_id": 9901,
       "price_xpath": "//div",
-      "last_status": "VALID",
-      "last_parsed_price": 40000,
+      "last_status": "INVALID",
+      "last_parsed_price": null,
       "active": true,
       "created_at": "2026-10-29T08:13:46.840Z",
       "updated_at": "2026-10-29T08:13:46.840Z",
-      "update_time_xpath": null
+      "update_time_xpath": null,
+      "last_extracted_value": "امروز ۱۰:۴۲",
+      "last_extracted_at": "2026-11-16T12:12:00.472Z"
     },
     {
       "id": 21,
@@ -850,11 +873,14 @@
       "post_id": 9901,
       "table_source_id": 9901,
       "price_xpath": "//div",
-      "last_status": "VALID",
-      "last_parsed_price": 40000,
+      "last_status": "INVALID",
+      "last_parsed_price": null,
       "active": true,
       "created_at": "2026-11-12T07:36:32.353Z",
-      "updated_at": "2026-11-12T07:36:32.353Z"
+      "updated_at": "2026-11-12T07:36:32.353Z",
+      "update_time_xpath": null,
+      "last_extracted_value": "امروز ۱۰:۴۲",
+      "last_extracted_at": "2026-11-16T12:12:00.485Z"
     }
   ],
   "page_actions": [],
@@ -874,6 +900,96 @@
     "admin_password": "admin123"
   },
   "runs": [
+    {
+      "id": 20,
+      "trigger_type": "SCHEDULED",
+      "status": "DONE",
+      "price_table_id": 9901,
+      "price_table_name": "جدول تست ارزش افزوده",
+      "attempt_number": 1,
+      "started_at": "2026-11-16T12:12:00.037Z",
+      "products_expected": 1,
+      "products_extracted": 0,
+      "products_failed": 0,
+      "error_count": 0,
+      "finished_at": "2026-11-16T12:12:00.496Z",
+      "duration_ms": 460
+    },
+    {
+      "id": 19,
+      "trigger_type": "SCHEDULED",
+      "status": "DONE",
+      "price_table_id": 5,
+      "price_table_name": "نبشی و ناودانی",
+      "attempt_number": 1,
+      "started_at": "2026-11-16T12:12:00.024Z",
+      "products_expected": 0,
+      "products_extracted": 0,
+      "products_failed": 0,
+      "error_count": 0,
+      "finished_at": "2026-11-16T12:12:00.031Z",
+      "duration_ms": 8
+    },
+    {
+      "id": 18,
+      "trigger_type": "SCHEDULED",
+      "status": "DONE",
+      "price_table_id": 4,
+      "price_table_name": "ورق سیاه",
+      "attempt_number": 1,
+      "started_at": "2026-11-16T12:12:00.008Z",
+      "products_expected": 1,
+      "products_extracted": 0,
+      "products_failed": 0,
+      "error_count": 0,
+      "finished_at": "2026-11-16T12:12:00.017Z",
+      "duration_ms": 10
+    },
+    {
+      "id": 17,
+      "trigger_type": "SCHEDULED",
+      "status": "DONE",
+      "price_table_id": 3,
+      "price_table_name": "میلگرد",
+      "attempt_number": 1,
+      "started_at": "2026-11-16T12:11:59.996Z",
+      "products_expected": 0,
+      "products_extracted": 0,
+      "products_failed": 0,
+      "error_count": 0,
+      "finished_at": "2026-11-16T12:12:00.002Z",
+      "duration_ms": 7
+    },
+    {
+      "id": 16,
+      "trigger_type": "SCHEDULED",
+      "status": "DONE",
+      "price_table_id": 2,
+      "price_table_name": "تیرآهن",
+      "attempt_number": 1,
+      "started_at": "2026-11-16T12:11:59.982Z",
+      "products_expected": 1,
+      "products_extracted": 0,
+      "products_failed": 0,
+      "error_count": 0,
+      "finished_at": "2026-11-16T12:11:59.989Z",
+      "duration_ms": 8
+    },
+    {
+      "id": 15,
+      "trigger_type": "SCHEDULED",
+      "status": "DONE",
+      "price_table_id": 1,
+      "price_table_name": "میلگرد ذوب آهن",
+      "attempt_number": 1,
+      "started_at": "2026-11-16T12:11:52.232Z",
+      "products_expected": 4,
+      "products_extracted": 4,
+      "products_failed": 0,
+      "error_count": 0,
+      "finished_at": "2026-11-16T12:11:59.975Z",
+      "duration_ms": 7744
+    },
     {
       "id": 14,
       "trigger_type": "MANUAL_SOURCE",
@@ -1107,6 +1223,59 @@
       "run_date": "2026-10-10",
       "status": "PENDING",
       "attempt_count": 0
+    },
+    {
+      "id": 4,
+      "price_table_id": 1,
+      "run_date": "2026-11-16",
+      "status": "PENDING",
+      "attempt_count": 1,
+      "last_attempt_at": "2026-11-16T12:11:52.226Z"
+    },
+    {
+      "id": 5,
+      "price_table_id": 2,
+      "run_date": "2026-11-16",
+      "status": "COMPLETED",
+      "attempt_count": 1,
+      "last_attempt_at": "2026-11-16T12:11:52.226Z",
+      "completed_at": "2026-11-16T12:12:07.226Z"
+    },
+    {
+      "id": 6,
+      "price_table_id": 3,
+      "run_date": "2026-11-16",
+      "status": "COMPLETED",
+      "attempt_count": 1,
+      "last_attempt_at": "2026-11-16T12:11:52.226Z",
+      "completed_at": "2026-11-16T12:12:07.226Z"
+    },
+    {
+      "id": 7,
+      "price_table_id": 4,
+      "run_date": "2026-11-16",
+      "status": "COMPLETED",
+      "attempt_count": 1,
+      "last_attempt_at": "2026-11-16T12:11:52.226Z",
+      "completed_at": "2026-11-16T12:12:07.226Z"
+    },
+    {
+      "id": 8,
+      "price_table_id": 5,
+      "run_date": "2026-11-16",
+      "status": "COMPLETED",
+      "attempt_count": 1,
+      "last_attempt_at": "2026-11-16T12:11:52.226Z",
+      "completed_at": "2026-11-16T12:12:07.226Z"
+    },
+    {
+      "id": 9,
+      "price_table_id": 9901,
+      "run_date": "2026-11-16",
+      "status": "COMPLETED",
+      "attempt_count": 1,
+      "last_attempt_at": "2026-11-16T12:11:52.226Z",
+      "completed_at": "2026-11-16T12:12:07.226Z"
     }
   ],
   "daily_source_runs": [
@@ -1294,6 +1463,93 @@
       "first_check_at": "2026-10-10T09:45:27.238Z",
       "raw_update_text": "۱۴۰۵/۰۷/۱۶",
       "normalized_update_date": "1405/07/16"
+    },
+    {
+      "id": 14,
+      "price_table_id": 1,
+      "table_source_id": 1,
+      "run_date": "2026-11-16",
+      "status": "UPDATED",
+      "attempt_count": 1,
+      "fresh": true,
+      "recheck_count": 0,
+      "last_check_at": "2026-11-16T12:11:52.236Z",
+      "first_check_at": "2026-11-16T12:11:52.236Z",
+      "raw_update_text": "۱۴۰۵/۰۸/۲۵",
+      "normalized_update_date": "1405/08/25",
+      "last_price_fetch_at": "2026-11-16T12:11:57.891Z"
+    },
+    {
+      "id": 15,
+      "price_table_id": 1,
+      "table_source_id": 2,
+      "run_date": "2026-11-16",
+      "status": "UPDATED",
+      "attempt_count": 1,
+      "fresh": true,
+      "recheck_count": 0,
+      "last_check_at": "2026-11-16T12:11:57.891Z",
+      "first_check_at": "2026-11-16T12:11:57.891Z",
+      "raw_update_text": "امروز - بروزرسانی ۱۱:۰۲",
+      "normalized_update_date": "1405/08/25",
+      "last_price_fetch_at": "2026-11-16T12:11:58.135Z"
+    },
+    {
+      "id": 16,
+      "price_table_id": 1,
+      "table_source_id": 3,
+      "run_date": "2026-11-16",
+      "status": "NOT_UPDATED",
+      "attempt_count": 1,
+      "fresh": false,
+      "recheck_count": 0,
+      "last_check_at": "2026-11-16T12:11:58.135Z",
+      "first_check_at": "2026-11-16T12:11:58.135Z",
+      "raw_update_text": "دیروز ۱۵:۳۰",
+      "normalized_update_date": "yesterday"
+    },
+    {
+      "id": 17,
+      "price_table_id": 1,
+      "table_source_id": 4,
+      "run_date": "2026-11-16",
+      "status": "UPDATED",
+      "attempt_count": 1,
+      "fresh": true,
+      "recheck_count": 0,
+      "last_check_at": "2026-11-16T12:11:58.149Z",
+      "first_check_at": "2026-11-16T12:11:58.149Z",
+      "raw_update_text": "امروز ساعت ۱۰:۵۵",
+      "normalized_update_date": "1405/08/25",
+      "last_price_fetch_at": "2026-11-16T12:11:58.213Z"
+    },
+    {
+      "id": 18,
+      "price_table_id": 1,
+      "table_source_id": 5,
+      "run_date": "2026-11-16",
+      "status": "NOT_UPDATED",
+      "attempt_count": 1,
+      "fresh": false,
+      "recheck_count": 0,
+      "last_check_at": "2026-11-16T12:11:58.214Z",
+      "first_check_at": "2026-11-16T12:11:58.214Z",
+      "raw_update_text": "1403/10/12",
+      "normalized_update_date": "1403/10/12"
+    },
+    {
+      "id": 19,
+      "price_table_id": 9901,
+      "table_source_id": 9901,
+      "run_date": "2026-11-16",
+      "status": "FAILED",
+      "attempt_count": 5,
+      "fresh": false,
+      "recheck_count": 0,
+      "last_check_at": "2026-11-16T12:12:00.401Z",
+      "first_check_at": "2026-11-16T12:12:00.041Z",
+      "raw_update_text": "بدون XPath تاریخ جدول",
+      "last_error": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)"
     }
   ],
   "price_records": [
@@ -1840,6 +2096,206 @@
       "extracted_at": "2026-10-09T20:15:13.045Z",
       "status": "VALID",
       "run_id": 12
+    },
+    {
+      "id": 33,
+      "product_id": 1,
+      "post_id": 1840,
+      "table_source_id": 1,
+      "site_id": 5,
+      "price_table_id": 1,
+      "raw_value": "120,409",
+      "parsed_price": 120409,
+      "source_update_date": "1405/08/25",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:57.891Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 34,
+      "product_id": 2,
+      "post_id": 1841,
+      "table_source_id": 1,
+      "site_id": 5,
+      "price_table_id": 1,
+      "raw_value": "117,681",
+      "parsed_price": 117681,
+      "source_update_date": "1405/08/25",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:57.891Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 35,
+      "product_id": 3,
+      "post_id": 1842,
+      "table_source_id": 1,
+      "site_id": 5,
+      "price_table_id": 1,
+      "raw_value": "111,318",
+      "parsed_price": 111318,
+      "source_update_date": "1405/08/25",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:57.891Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 36,
+      "product_id": 4,
+      "post_id": 1843,
+      "table_source_id": 1,
+      "site_id": 5,
+      "price_table_id": 1,
+      "raw_value": "109,500",
+      "parsed_price": 109500,
+      "source_update_date": "1405/08/25",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:57.891Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 37,
+      "product_id": 1,
+      "post_id": 1840,
+      "table_source_id": 2,
+      "site_id": 2,
+      "price_table_id": 1,
+      "raw_value": "۵۷,۸۰۰",
+      "parsed_price": 57800,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "11:02",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.135Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 38,
+      "product_id": 2,
+      "post_id": 1841,
+      "table_source_id": 2,
+      "site_id": 2,
+      "price_table_id": 1,
+      "raw_value": "۵۸,۲۰۰",
+      "parsed_price": 58200,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "11:02",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.135Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 39,
+      "product_id": 3,
+      "post_id": 1842,
+      "table_source_id": 2,
+      "site_id": 2,
+      "price_table_id": 1,
+      "raw_value": "۵۹,۲۰۰",
+      "parsed_price": 59200,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "11:02",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.135Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 40,
+      "product_id": 4,
+      "post_id": 1843,
+      "table_source_id": 2,
+      "site_id": 2,
+      "price_table_id": 1,
+      "raw_value": "۶۰,۵۰۰",
+      "parsed_price": 60500,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "11:02",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.135Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 41,
+      "product_id": 1,
+      "post_id": 1840,
+      "table_source_id": 4,
+      "site_id": 4,
+      "price_table_id": 1,
+      "raw_value": "58,100",
+      "parsed_price": 58100,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "10:55",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.213Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 42,
+      "product_id": 2,
+      "post_id": 1841,
+      "table_source_id": 4,
+      "site_id": 4,
+      "price_table_id": 1,
+      "raw_value": "58,600",
+      "parsed_price": 58600,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "10:55",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.214Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 43,
+      "product_id": 3,
+      "post_id": 1842,
+      "table_source_id": 4,
+      "site_id": 4,
+      "price_table_id": 1,
+      "raw_value": "58,950",
+      "parsed_price": 58950,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "10:55",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.214Z",
+      "status": "VALID",
+      "run_id": 15
+    },
+    {
+      "id": 44,
+      "product_id": 4,
+      "post_id": 1843,
+      "table_source_id": 4,
+      "site_id": 4,
+      "price_table_id": 1,
+      "raw_value": "60,000",
+      "parsed_price": 60000,
+      "source_update_date": "1405/08/25",
+      "source_update_time": "10:55",
+      "attempt_number": 1,
+      "is_recheck": false,
+      "extracted_at": "2026-11-16T12:11:58.214Z",
+      "status": "VALID",
+      "run_id": 15
     }
   ],
   "price_changes": [
@@ -1949,6 +2405,113 @@
     }
   ],
   "table_revisions": [
+    {
+      "id": 11,
+      "price_table_id": 1,
+      "price_table_name": "میلگرد ذوب آهن",
+      "revision_number": 11,
+      "calculated_at": "2026-11-16T12:11:59.932Z",
+      "source_count_used": 3,
+      "pending_source_count": 2,
+      "failed_source_count": 0,
+      "wordpress_status": "SUCCESS",
+      "run_id": 15,
+      "items": [
+        {
+          "id": 41,
+          "table_revision_id": 11,
+          "product_id": 1,
+          "post_id": 1840,
+          "product_name": "میلگرد ۱۲ ذوب آهن",
+          "calculated_price": 57800,
+          "price_with_vat": 63580,
+          "vat_percent": 10,
+          "raw_min_price": 57800,
+          "price_adjustment": 0,
+          "previous_price": 57800,
+          "is_blocked_by_price_guard": false,
+          "status": "PUBLISHED"
+        },
+        {
+          "id": 42,
+          "table_revision_id": 11,
+          "product_id": 2,
+          "post_id": 1841,
+          "product_name": "میلگرد ۱۴ ذوب آهن",
+          "calculated_price": 58200,
+          "price_with_vat": 64020,
+          "vat_percent": 10,
+          "raw_min_price": 58200,
+          "price_adjustment": 0,
+          "previous_price": 58200,
+          "is_blocked_by_price_guard": false,
+          "status": "PUBLISHED"
+        },
+        {
+          "id": 43,
+          "table_revision_id": 11,
+          "product_id": 3,
+          "post_id": 1842,
+          "product_name": "میلگرد ۱۶ ذوب آهن",
+          "calculated_price": 58950,
+          "price_with_vat": 64845,
+          "vat_percent": 10,
+          "raw_min_price": 58950,
+          "price_adjustment": 0,
+          "previous_price": 58950,
+          "is_blocked_by_price_guard": false,
+          "status": "PUBLISHED"
+        },
+        {
+          "id": 44,
+          "table_revision_id": 11,
+          "product_id": 4,
+          "post_id": 1843,
+          "product_name": "میلگرد ۱۸ ذوب آهن",
+          "calculated_price": 60000,
+          "price_with_vat": 66000,
+          "vat_percent": 10,
+          "raw_min_price": 60000,
+          "price_adjustment": 0,
+          "previous_price": 60000,
+          "is_blocked_by_price_guard": false,
+          "status": "PUBLISHED"
+        }
+      ],
+      "wordpress_response": {
+        "success": true,
+        "updated": 4,
+        "failed": 0,
+        "items": [
+          {
+            "post_id": 1840,
+            "new_price": 63580,
+            "charting_price_recorded": true,
+            "success": true
+          },
+          {
+            "post_id": 1841,
+            "new_price": 64020,
+            "charting_price_recorded": true,
+            "success": true
+          },
+          {
+            "post_id": 1842,
+            "new_price": 64845,
+            "charting_price_recorded": true,
+            "success": true
+          },
+          {
+            "post_id": 1843,
+            "new_price": 66000,
+            "charting_price_recorded": true,
+            "success": true
+          }
+        ],
+        "message": "انتشار دسته‌ای 4 محصول در 1 بسته انجام شد (4 موفق، 0 ناموفق)."
+      },
+      "published_at": "2026-11-16T12:11:59.975Z"
+    },
     {
       "id": 10,
       "price_table_id": 1,
@@ -3324,9 +3887,469 @@
       "previous_price": 60000,
       "is_blocked_by_price_guard": false,
       "status": "PUBLISHED"
+    },
+    {
+      "id": 41,
+      "table_revision_id": 11,
+      "product_id": 1,
+      "post_id": 1840,
+      "product_name": "میلگرد ۱۲ ذوب آهن",
+      "calculated_price": 57800,
+      "price_with_vat": 63580,
+      "vat_percent": 10,
+      "raw_min_price": 57800,
+      "price_adjustment": 0,
+      "previous_price": 57800,
+      "is_blocked_by_price_guard": false,
+      "status": "PUBLISHED"
+    },
+    {
+      "id": 42,
+      "table_revision_id": 11,
+      "product_id": 2,
+      "post_id": 1841,
+      "product_name": "میلگرد ۱۴ ذوب آهن",
+      "calculated_price": 58200,
+      "price_with_vat": 64020,
+      "vat_percent": 10,
+      "raw_min_price": 58200,
+      "price_adjustment": 0,
+      "previous_price": 58200,
+      "is_blocked_by_price_guard": false,
+      "status": "PUBLISHED"
+    },
+    {
+      "id": 43,
+      "table_revision_id": 11,
+      "product_id": 3,
+      "post_id": 1842,
+      "product_name": "میلگرد ۱۶ ذوب آهن",
+      "calculated_price": 58950,
+      "price_with_vat": 64845,
+      "vat_percent": 10,
+      "raw_min_price": 58950,
+      "price_adjustment": 0,
+      "previous_price": 58950,
+      "is_blocked_by_price_guard": false,
+      "status": "PUBLISHED"
+    },
+    {
+      "id": 44,
+      "table_revision_id": 11,
+      "product_id": 4,
+      "post_id": 1843,
+      "product_name": "میلگرد ۱۸ ذوب آهن",
+      "calculated_price": 60000,
+      "price_with_vat": 66000,
+      "vat_percent": 10,
+      "raw_min_price": 60000,
+      "price_adjustment": 0,
+      "previous_price": 60000,
+      "is_blocked_by_price_guard": false,
+      "status": "PUBLISHED"
     }
   ],
   "errors": [
+    {
+      "id": 36,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 5,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.491Z"
+    },
+    {
+      "id": 35,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 5,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.490Z"
+    },
+    {
+      "id": 34,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 5,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.488Z"
+    },
+    {
+      "id": 33,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 5,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.487Z"
+    },
+    {
+      "id": 32,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 5,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.485Z"
+    },
+    {
+      "id": 31,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 4,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.400Z"
+    },
+    {
+      "id": 30,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 4,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.399Z"
+    },
+    {
+      "id": 29,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 4,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.397Z"
+    },
+    {
+      "id": 28,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 4,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.396Z"
+    },
+    {
+      "id": 27,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 4,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.394Z"
+    },
+    {
+      "id": 26,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 3,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.320Z"
+    },
+    {
+      "id": 25,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 3,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.319Z"
+    },
+    {
+      "id": 24,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 3,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.317Z"
+    },
+    {
+      "id": 23,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 3,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.316Z"
+    },
+    {
+      "id": 22,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 3,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.314Z"
+    },
+    {
+      "id": 21,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 2,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.233Z"
+    },
+    {
+      "id": 20,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 2,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.232Z"
+    },
+    {
+      "id": 19,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 2,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.230Z"
+    },
+    {
+      "id": 18,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 2,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.229Z"
+    },
+    {
+      "id": 17,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 2,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.227Z"
+    },
+    {
+      "id": 16,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 1,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.160Z"
+    },
+    {
+      "id": 15,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 1,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.159Z"
+    },
+    {
+      "id": 14,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 1,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.158Z"
+    },
+    {
+      "id": 13,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 1,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.156Z"
+    },
+    {
+      "id": 12,
+      "price_table_id": 9901,
+      "product_id": 9901,
+      "post_id": 9901,
+      "site_id": 1,
+      "source_page_id": 1,
+      "error_type": "INVALID_PRICE",
+      "error_message": "قیمت نامعتبر برای محصول 9901: مقدار غیر عددی است (امروز ۱۰:۴۲)",
+      "execution_stage": "SCRAPING",
+      "xpath": "//div",
+      "attempt_number": 1,
+      "run_id": 20,
+      "status": "OPEN",
+      "created_at": "2026-11-16T12:12:00.155Z"
+    },
     {
       "id": 11,
       "price_table_id": 1,
@@ -3507,6 +4530,462 @@
     }
   ],
   "logs": [
+    {
+      "id": 168,
+      "level": "WARNING",
+      "message": "هیچ منبع بروزی برای جدول قیمت «جدول تست ارزش افزوده» یافت نشد. منابع در وضعیت در انتظار بروزرسانی باقی می‌مانند.",
+      "metadata": {},
+      "run_id": 20,
+      "price_table_id": 9901,
+      "created_at": "2026-11-16T12:12:00.494Z"
+    },
+    {
+      "id": 167,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-a.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-a.html",
+        "table_source_id": 9901,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 20,
+      "table_source_id": 9901,
+      "site_id": 1,
+      "created_at": "2026-11-16T12:12:00.401Z"
+    },
+    {
+      "id": 166,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-a.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-a.html",
+        "table_source_id": 9901,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 20,
+      "table_source_id": 9901,
+      "site_id": 1,
+      "created_at": "2026-11-16T12:12:00.322Z"
+    },
+    {
+      "id": 165,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-a.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-a.html",
+        "table_source_id": 9901,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 20,
+      "table_source_id": 9901,
+      "site_id": 1,
+      "created_at": "2026-11-16T12:12:00.235Z"
+    },
+    {
+      "id": 164,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-a.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-a.html",
+        "table_source_id": 9901,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 20,
+      "table_source_id": 9901,
+      "site_id": 1,
+      "created_at": "2026-11-16T12:12:00.162Z"
+    },
+    {
+      "id": 163,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-a.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-a.html",
+        "table_source_id": 9901,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 20,
+      "table_source_id": 9901,
+      "site_id": 1,
+      "created_at": "2026-11-16T12:12:00.041Z"
+    },
+    {
+      "id": 162,
+      "level": "INFO",
+      "message": "تعداد 5 منبع از مجموع 5 منبع در این دور بررسی خواهند شد.",
+      "metadata": {
+        "sourcesToCheckCount": 5
+      },
+      "run_id": 20,
+      "price_table_id": 9901,
+      "created_at": "2026-11-16T12:12:00.040Z"
+    },
+    {
+      "id": 161,
+      "level": "INFO",
+      "message": "شروع اجرای جدول قیمت «جدول تست ارزش افزوده» (تلاش شماره 1) [نوع: SCHEDULED]",
+      "metadata": {
+        "priceTableId": 9901,
+        "attempt": 1,
+        "triggerType": "SCHEDULED"
+      },
+      "run_id": 20,
+      "price_table_id": 9901,
+      "created_at": "2026-11-16T12:12:00.039Z"
+    },
+    {
+      "id": 160,
+      "level": "WARNING",
+      "message": "هیچ منبع بروزی برای جدول قیمت «نبشی و ناودانی» یافت نشد. منابع در وضعیت در انتظار بروزرسانی باقی می‌مانند.",
+      "metadata": {},
+      "run_id": 19,
+      "price_table_id": 5,
+      "created_at": "2026-11-16T12:12:00.029Z"
+    },
+    {
+      "id": 159,
+      "level": "INFO",
+      "message": "تعداد 0 منبع از مجموع 0 منبع در این دور بررسی خواهند شد.",
+      "metadata": {
+        "sourcesToCheckCount": 0
+      },
+      "run_id": 19,
+      "price_table_id": 5,
+      "created_at": "2026-11-16T12:12:00.027Z"
+    },
+    {
+      "id": 158,
+      "level": "INFO",
+      "message": "شروع اجرای جدول قیمت «نبشی و ناودانی» (تلاش شماره 1) [نوع: SCHEDULED]",
+      "metadata": {
+        "priceTableId": 5,
+        "attempt": 1,
+        "triggerType": "SCHEDULED"
+      },
+      "run_id": 19,
+      "price_table_id": 5,
+      "created_at": "2026-11-16T12:12:00.026Z"
+    },
+    {
+      "id": 157,
+      "level": "WARNING",
+      "message": "هیچ منبع بروزی برای جدول قیمت «ورق سیاه» یافت نشد. منابع در وضعیت در انتظار بروزرسانی باقی می‌مانند.",
+      "metadata": {},
+      "run_id": 18,
+      "price_table_id": 4,
+      "created_at": "2026-11-16T12:12:00.016Z"
+    },
+    {
+      "id": 156,
+      "level": "INFO",
+      "message": "تعداد 0 منبع از مجموع 0 منبع در این دور بررسی خواهند شد.",
+      "metadata": {
+        "sourcesToCheckCount": 0
+      },
+      "run_id": 18,
+      "price_table_id": 4,
+      "created_at": "2026-11-16T12:12:00.011Z"
+    },
+    {
+      "id": 155,
+      "level": "INFO",
+      "message": "شروع اجرای جدول قیمت «ورق سیاه» (تلاش شماره 1) [نوع: SCHEDULED]",
+      "metadata": {
+        "priceTableId": 4,
+        "attempt": 1,
+        "triggerType": "SCHEDULED"
+      },
+      "run_id": 18,
+      "price_table_id": 4,
+      "created_at": "2026-11-16T12:12:00.010Z"
+    },
+    {
+      "id": 154,
+      "level": "WARNING",
+      "message": "هیچ منبع بروزی برای جدول قیمت «میلگرد» یافت نشد. منابع در وضعیت در انتظار بروزرسانی باقی می‌مانند.",
+      "metadata": {},
+      "run_id": 17,
+      "price_table_id": 3,
+      "created_at": "2026-11-16T12:12:00.001Z"
+    },
+    {
+      "id": 153,
+      "level": "INFO",
+      "message": "تعداد 0 منبع از مجموع 0 منبع در این دور بررسی خواهند شد.",
+      "metadata": {
+        "sourcesToCheckCount": 0
+      },
+      "run_id": 17,
+      "price_table_id": 3,
+      "created_at": "2026-11-16T12:11:59.998Z"
+    },
+    {
+      "id": 152,
+      "level": "INFO",
+      "message": "شروع اجرای جدول قیمت «میلگرد» (تلاش شماره 1) [نوع: SCHEDULED]",
+      "metadata": {
+        "priceTableId": 3,
+        "attempt": 1,
+        "triggerType": "SCHEDULED"
+      },
+      "run_id": 17,
+      "price_table_id": 3,
+      "created_at": "2026-11-16T12:11:59.997Z"
+    },
+    {
+      "id": 151,
+      "level": "WARNING",
+      "message": "هیچ منبع بروزی برای جدول قیمت «تیرآهن» یافت نشد. منابع در وضعیت در انتظار بروزرسانی باقی می‌مانند.",
+      "metadata": {},
+      "run_id": 16,
+      "price_table_id": 2,
+      "created_at": "2026-11-16T12:11:59.988Z"
+    },
+    {
+      "id": 150,
+      "level": "INFO",
+      "message": "تعداد 0 منبع از مجموع 0 منبع در این دور بررسی خواهند شد.",
+      "metadata": {
+        "sourcesToCheckCount": 0
+      },
+      "run_id": 16,
+      "price_table_id": 2,
+      "created_at": "2026-11-16T12:11:59.985Z"
+    },
+    {
+      "id": 149,
+      "level": "INFO",
+      "message": "شروع اجرای جدول قیمت «تیرآهن» (تلاش شماره 1) [نوع: SCHEDULED]",
+      "metadata": {
+        "priceTableId": 2,
+        "attempt": 1,
+        "triggerType": "SCHEDULED"
+      },
+      "run_id": 16,
+      "price_table_id": 2,
+      "created_at": "2026-11-16T12:11:59.984Z"
+    },
+    {
+      "id": 148,
+      "level": "INFO",
+      "message": "نتیجه انتشار دسته‌ای در وردپرس: 4 موفق، 0 ناموفق (1 بسته)",
+      "metadata": {
+        "updated": 4,
+        "failed": 0,
+        "batches": 1,
+        "last_update_time": 1794831119
+      },
+      "price_table_id": 1,
+      "created_at": "2026-11-16T12:11:59.974Z"
+    },
+    {
+      "id": 147,
+      "level": "INFO",
+      "message": "[شبیه‌ساز وردپرس] متای last_update_time جدول 1 با موفقیت به 1794831119 بروز شد.",
+      "metadata": {},
+      "created_at": "2026-11-16T12:11:59.972Z"
+    },
+    {
+      "id": 146,
+      "level": "INFO",
+      "message": "ارسال دسته‌ای قیمت‌ها به وب‌سایت وردپرس/ووکامرس (4 محصول در 1 بسته، هر بسته 25 تایی، last_update_time=1794831119)...",
+      "metadata": {
+        "priceTableId": 1,
+        "destinationTableId": 1,
+        "unixNow": 1794831119,
+        "count": 4,
+        "batches": 1,
+        "batchSize": 25,
+        "targetUrl": "http://localhost:3000/api/mock-wordpress/wp-json/price-system/v1/bulk-update"
+      },
+      "price_table_id": 1,
+      "created_at": "2026-11-16T12:11:59.933Z"
+    },
+    {
+      "id": 145,
+      "level": "INFO",
+      "message": "تعداد 3 منبع معتبر برای محاسبه کمترین قیمت یافت شد. محاسبه کمترین قیمت و اعمال تعدیل (Offset)...",
+      "metadata": {
+        "updatedSourcesCount": 3
+      },
+      "run_id": 15,
+      "price_table_id": 1,
+      "created_at": "2026-11-16T12:11:59.930Z"
+    },
+    {
+      "id": 144,
+      "level": "WARNING",
+      "message": "بررسی تازگی جدول منبع: 1403/10/12 -> قدیمی (تاریخ منبع (1403/10/12) متعلق به گذشته است)",
+      "metadata": {
+        "raw_text": "1403/10/12",
+        "normalized_date": "1403/10/12",
+        "normalized_time": null,
+        "fresh": false,
+        "reason": "تاریخ منبع (1403/10/12) متعلق به گذشته است"
+      },
+      "run_id": 15,
+      "table_source_id": 5,
+      "site_id": 5,
+      "created_at": "2026-11-16T12:11:59.920Z"
+    },
+    {
+      "id": 143,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-e.html (روش: PLAYWRIGHT)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-e.html",
+        "table_source_id": 5,
+        "scrape_method": "PLAYWRIGHT"
+      },
+      "run_id": 15,
+      "table_source_id": 5,
+      "site_id": 5,
+      "created_at": "2026-11-16T12:11:58.214Z"
+    },
+    {
+      "id": 142,
+      "level": "INFO",
+      "message": "بررسی تازگی جدول منبع: امروز ساعت ۱۰:۵۵ -> بروز (امروز) (عبارت «امروز» در تاریخ منبع ثبت شده است)",
+      "metadata": {
+        "raw_text": "امروز ساعت ۱۰:۵۵",
+        "normalized_date": "1405/08/25",
+        "normalized_time": "10:55",
+        "fresh": true,
+        "reason": "عبارت «امروز» در تاریخ منبع ثبت شده است"
+      },
+      "run_id": 15,
+      "table_source_id": 4,
+      "site_id": 4,
+      "created_at": "2026-11-16T12:11:58.164Z"
+    },
+    {
+      "id": 141,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-d.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-d.html",
+        "table_source_id": 4,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 15,
+      "table_source_id": 4,
+      "site_id": 4,
+      "created_at": "2026-11-16T12:11:58.149Z"
+    },
+    {
+      "id": 140,
+      "level": "WARNING",
+      "message": "بررسی تازگی جدول منبع: دیروز ۱۵:۳۰ -> قدیمی (تاریخ متعلق به دیروز است)",
+      "metadata": {
+        "raw_text": "دیروز ۱۵:۳۰",
+        "normalized_date": "yesterday",
+        "normalized_time": "15:30",
+        "fresh": false,
+        "reason": "تاریخ متعلق به دیروز است"
+      },
+      "run_id": 15,
+      "table_source_id": 3,
+      "site_id": 3,
+      "created_at": "2026-11-16T12:11:58.148Z"
+    },
+    {
+      "id": 139,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-c.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-c.html",
+        "table_source_id": 3,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 15,
+      "table_source_id": 3,
+      "site_id": 3,
+      "created_at": "2026-11-16T12:11:58.135Z"
+    },
+    {
+      "id": 138,
+      "level": "INFO",
+      "message": "بررسی تازگی جدول منبع: امروز - بروزرسانی ۱۱:۰۲ -> بروز (امروز) (عبارت «امروز» در تاریخ منبع ثبت شده است)",
+      "metadata": {
+        "raw_text": "امروز - بروزرسانی ۱۱:۰۲",
+        "normalized_date": "1405/08/25",
+        "normalized_time": "11:02",
+        "fresh": true,
+        "reason": "عبارت «امروز» در تاریخ منبع ثبت شده است"
+      },
+      "run_id": 15,
+      "table_source_id": 2,
+      "site_id": 2,
+      "created_at": "2026-11-16T12:11:58.067Z"
+    },
+    {
+      "id": 137,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: http://localhost:3000/fixtures/source-b.html (روش: FETCH)",
+      "metadata": {
+        "url": "http://localhost:3000/fixtures/source-b.html",
+        "table_source_id": 2,
+        "scrape_method": "FETCH"
+      },
+      "run_id": 15,
+      "table_source_id": 2,
+      "site_id": 2,
+      "created_at": "2026-11-16T12:11:57.891Z"
+    },
+    {
+      "id": 136,
+      "level": "INFO",
+      "message": "بررسی تازگی جدول منبع: ۱۴۰۵/۰۸/۲۵ -> بروز (امروز) (تاریخ جلالی با امروز مطابقت دارد)",
+      "metadata": {
+        "raw_text": "۱۴۰۵/۰۸/۲۵",
+        "normalized_date": "1405/08/25",
+        "normalized_time": null,
+        "fresh": true,
+        "reason": "تاریخ جلالی با امروز مطابقت دارد"
+      },
+      "run_id": 15,
+      "table_source_id": 1,
+      "site_id": 5,
+      "created_at": "2026-11-16T12:11:57.820Z"
+    },
+    {
+      "id": 135,
+      "level": "INFO",
+      "message": "بارگذاری صفحه منبع: https://www.markazeahan.com/product-category/%D9%85%DB%8C%D9%84%DA%AF%D8%B1%D8%AF/ (روش: PLAYWRIGHT)",
+      "metadata": {
+        "url": "https://www.markazeahan.com/product-category/%D9%85%DB%8C%D9%84%DA%AF%D8%B1%D8%AF/",
+        "table_source_id": 1,
+        "scrape_method": "PLAYWRIGHT"
+      },
+      "run_id": 15,
+      "table_source_id": 1,
+      "site_id": 5,
+      "created_at": "2026-11-16T12:11:52.237Z"
+    },
+    {
+      "id": 134,
+      "level": "INFO",
+      "message": "تعداد 5 منبع از مجموع 5 منبع در این دور بررسی خواهند شد.",
+      "metadata": {
+        "sourcesToCheckCount": 5
+      },
+      "run_id": 15,
+      "price_table_id": 1,
+      "created_at": "2026-11-16T12:11:52.235Z"
+    },
+    {
+      "id": 133,
+      "level": "INFO",
+      "message": "شروع اجرای جدول قیمت «میلگرد ذوب آهن» (تلاش شماره 1) [نوع: SCHEDULED]",
+      "metadata": {
+        "priceTableId": 1,
+        "attempt": 1,
+        "triggerType": "SCHEDULED"
+      },
+      "run_id": 15,
+      "price_table_id": 1,
+      "created_at": "2026-11-16T12:11:52.234Z"
+    },
     {
       "id": 132,
       "level": "INFO",

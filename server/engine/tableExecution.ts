@@ -1,7 +1,7 @@
 // Complete Price Table Execution Engine implementing Requirements #18-#27 and #81-#86
 import { db } from '../db/database';
 import { scrapeTableSource } from '../scraper/engine';
-import { getEffectiveConfig, checkPriceGuard, calculateMinimumPrices } from './priceGuard';
+import { getEffectiveConfig, checkPriceGuard, calculateMinimumPrices, calculatePriceWithVat } from './priceGuard';
 import { publishTableToWordPress, updateWordPressTableTime, WordPressProductPayload } from '../wordpress/client';
 import { Run, RunTriggerType, AppError, TableRevision, PriceTable, Product } from '../../src/types';
 
@@ -432,10 +432,7 @@ export async function executePriceTable(
           typeof priceTable.vat_percent === 'number'
             ? priceTable.vat_percent
             : (schema.global_settings?.default_vat_percent ?? 10);
-        const priceWithVat =
-          vatPercent > 0
-            ? Math.round(calculatedPrice * (1 + vatPercent / 100))
-            : calculatedPrice;
+        const priceWithVat = calculatePriceWithVat(calculatedPrice, vatPercent);
 
         // Price Guard check
         const guardResult = checkPriceGuard(previousPrice, calculatedPrice, priceTable.price_guard_percent);
@@ -684,17 +681,17 @@ export function recalculateProductPrices(productId?: number, priceTableId?: numb
         typeof table?.vat_percent === 'number'
           ? table.vat_percent
           : (schema.global_settings?.default_vat_percent ?? 10);
-      const priceWithVat =
-        vatPercent > 0
-          ? Math.round(finalPrice * (1 + vatPercent / 100))
-          : finalPrice;
+      const priceWithVat = calculatePriceWithVat(finalPrice, vatPercent);
 
       prod.raw_min_price = rawMin;
       prod.effective_adjustment = adjustment;
+      const vatPriceChanged = prod.price_with_vat !== priceWithVat;
       prod.price_with_vat = priceWithVat;
-      if (prod.current_price !== finalPrice) {
-        prod.previous_price = prod.current_price || finalPrice;
-        prod.current_price = finalPrice;
+      if (prod.current_price !== finalPrice || vatPriceChanged) {
+        if (prod.current_price !== finalPrice) {
+          prod.previous_price = prod.current_price || finalPrice;
+          prod.current_price = finalPrice;
+        }
         prod.updated_at = new Date().toISOString();
         updatedCount++;
       }

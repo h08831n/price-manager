@@ -5,6 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import { db } from '../db/database';
 import { executePriceTable, recalculateProductPrices, resolveProductsForTable } from '../engine/tableExecution';
+import { roundUpTo50, calculatePriceWithVat } from '../engine/priceGuard';
 import { extractXPathFromHtml } from '../scraper/xpathExtractor';
 import { fetchHtmlForUrl } from '../scraper/engine';
 import { evaluateFreshness } from '../scraper/freshness';
@@ -391,7 +392,9 @@ apiRouter.get('/products', (req: Request, res: Response) => {
         : tableDefaultAdj;
 
     const vatPercent = typeof t?.vat_percent === 'number' ? t.vat_percent : (schema.global_settings?.default_vat_percent ?? 10);
-    const priceWithVat = p.price_with_vat ?? (p.current_price > 0 && vatPercent > 0 ? Math.round(p.current_price * (1 + vatPercent / 100)) : p.current_price);
+    const priceWithVat = p.price_with_vat
+      ? roundUpTo50(p.price_with_vat)
+      : calculatePriceWithVat(p.current_price, vatPercent);
 
     return {
       ...p,
@@ -1808,18 +1811,78 @@ apiRouter.post('/table-sources/:id/run', async (req: Request, res: Response) => 
       (s) => s.table_source_id === id && s.active
     );
 
+    const isStaleTableDate = !forceDate && dailySource?.status === 'NOT_UPDATED' && !dailySource?.fresh;
+
     // Detailed per-product status breakdown
     const productResults = relevantSelectors.map((sel) => {
       const prod = schema.products.find((p) => p.id === sel.product_id);
       const rec = extractedRecords.find((r) => r.product_id === sel.product_id);
+      const prodName = prod
+        ? `${prod.name}${prod.factory_name ? ` (${prod.factory_name})` : ''}`
+        : `محصول ${sel.product_id}`;
+
+      if (rec && rec.parsed_price > 0) {
+        return {
+          product_id: sel.product_id,
+          product_name: prodName,
+          price_xpath: sel.price_xpath,
+          extracted_price: rec.parsed_price,
+          raw_value: rec.raw_value,
+          status: 'VALID',
+          success: true
+        };
+      }
+
+      if (isStaleTableDate && sel.last_status !== 'NOT_UPDATED') {
+        return {
+          product_id: sel.product_id,
+          product_name: prodName,
+          price_xpath: sel.price_xpath,
+          extracted_price: sel.last_parsed_price,
+          raw_value: sel.last_extracted_value,
+          status: 'SKIPPED_STALE_DATE',
+          success: false,
+          error: 'استخراج نشد (تاریخ منبع بروز نیست)'
+        };
+      }
+
+      if (sel.last_status === 'NOT_UPDATED') {
+        return {
+          product_id: sel.product_id,
+          product_name: prodName,
+          price_xpath: sel.price_xpath,
+          extracted_price: sel.last_parsed_price,
+          raw_value: sel.last_extracted_value,
+          status: 'NOT_UPDATED',
+          success: false,
+          error: sel.last_update_text ? `تاریخ محصول بروز نیست (${sel.last_update_text})` : 'تاریخ محصول بروز نیست'
+        };
+      }
+
+      if (sel.last_status === 'INVALID') {
+        return {
+          product_id: sel.product_id,
+          product_name: prodName,
+          price_xpath: sel.price_xpath,
+          extracted_price: sel.last_parsed_price,
+          raw_value: sel.last_extracted_value,
+          status: 'INVALID',
+          success: false,
+          error: sel.last_extracted_value
+            ? `مقدار «${sel.last_extracted_value}» به عنوان قیمت معتبر نیست`
+            : 'مقدار قیمت نامعتبر است'
+        };
+      }
+
       return {
         product_id: sel.product_id,
-        product_name: prod ? `${prod.name} (${prod.factory_name})` : `محصول ${sel.product_id}`,
+        product_name: prodName,
         price_xpath: sel.price_xpath,
-        extracted_price: rec ? rec.parsed_price : sel.last_parsed_price,
-        raw_value: rec ? rec.raw_value : sel.last_extracted_value,
-        status: rec ? 'VALID' : (sel.last_status || 'NOT_FOUND'),
-        success: Boolean(rec && rec.parsed_price > 0)
+        extracted_price: sel.last_parsed_price,
+        raw_value: sel.last_extracted_value,
+        status: sel.last_status || 'NOT_FOUND',
+        success: false,
+        error: 'المان با این XPath یافت نشد'
       };
     });
 
@@ -1829,12 +1892,14 @@ apiRouter.post('/table-sources/:id/run', async (req: Request, res: Response) => 
     const isPartial = successCount > 0 && failCount > 0;
 
     let summaryMessage = '';
-    if (forceDate && isSuccess) {
+    if (isStaleTableDate) {
+      summaryMessage = `تاریخ منبع (${dailySource?.raw_update_text || 'قدیمی یا نامشخص'}) هنوز مربوط به امروز نیست؛ استخراج و ثبت قیمت‌ها متوقف شد.`;
+    } else if (forceDate && isSuccess) {
       summaryMessage = `استخراج و ثبت اجباری با موفقیت انجام شد (${successCount} کالا ثبت شد و شرط تاریخ نادیده گرفته شد).`;
     } else if (successCount === relevantSelectors.length && relevantSelectors.length > 0) {
       summaryMessage = `استخراج با موفقیت انجام شد (${successCount} کالا استخراج شد).`;
     } else if (isPartial) {
-      summaryMessage = `استخراج تا حدی موفق بود (${successCount} کالا استخراج شد، ${failCount} کالا با سلکتور فعلی یافت نشد).`;
+      summaryMessage = `استخراج تا حدی موفق بود (${successCount} کالا استخراج شد، ${failCount} کالا استخراج نشد).`;
     } else if (relevantSelectors.length === 0) {
       summaryMessage = 'منبع بررسی شد، اما هنوز هیچ کالایی برای استخراج در این منبع تعریف نشده است.';
     } else {
@@ -1846,10 +1911,11 @@ apiRouter.post('/table-sources/:id/run', async (req: Request, res: Response) => 
       source_status: dailySource?.status || (isSuccess ? 'UPDATED' : 'FAILED'),
       fresh: dailySource?.fresh || false,
       forced: forceDate,
+      stale_date_skipped: isStaleTableDate,
       products_extracted: successCount,
       products_failed: failCount,
       product_results: productResults,
-      last_error: isSuccess ? undefined : summaryMessage,
+      last_error: isSuccess || isStaleTableDate ? undefined : summaryMessage,
       message: summaryMessage,
       last_update_text: dailySource?.raw_update_text,
       run
@@ -2603,12 +2669,24 @@ apiRouter.post('/wordpress/retry-publish/:revisionId', async (req: Request, res:
   }
 
   const items = schema.table_revision_items.filter((item) => item.table_revision_id === revision.id);
+  const revTable = schema.price_tables.find((t) => t.id === revision.price_table_id);
+  const defaultVat = typeof revTable?.vat_percent === 'number' ? revTable.vat_percent : (schema.global_settings?.default_vat_percent ?? 10);
+
   const payload = items
     .filter((item) => !item.is_blocked_by_price_guard && item.calculated_price > 0)
-    .map((item) => ({
-      post_id: item.post_id,
-      price: item.calculated_price
-    }));
+    .map((item) => {
+      const vatPct = typeof item.vat_percent === 'number' ? item.vat_percent : defaultVat;
+      const finalPrice = item.price_with_vat
+        ? roundUpTo50(item.price_with_vat)
+        : calculatePriceWithVat(item.calculated_price, vatPct);
+      return {
+        post_id: item.post_id,
+        price: finalPrice,
+        price_with_vat: finalPrice,
+        base_price: item.calculated_price,
+        vat_percent: vatPct
+      };
+    });
 
   try {
     const wpRes = await publishTableToWordPress(revision.price_table_id, payload);
@@ -2616,12 +2694,14 @@ apiRouter.post('/wordpress/retry-publish/:revisionId', async (req: Request, res:
     revision.wordpress_response = wpRes;
     revision.published_at = new Date().toISOString();
 
-    if (wpRes.success) {
+    if (wpRes.success || wpRes.updated > 0) {
       for (const p of payload) {
         const prod = schema.products.find((prod) => prod.post_id === p.post_id);
         if (prod) {
           prod.previous_price = prod.current_price;
-          prod.current_price = p.price;
+          prod.current_price = p.base_price;
+          prod.price_with_vat = p.price;
+          prod.updated_at = new Date().toISOString();
         }
       }
     }

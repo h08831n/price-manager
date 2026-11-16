@@ -1,5 +1,6 @@
 // WordPress REST API Client for Price System Synchronisation
 import { db } from '../db/database';
+import { roundUpTo50, calculatePriceWithVat } from '../engine/priceGuard';
 
 export interface WordPressProductPayload {
   post_id: number;
@@ -12,6 +13,7 @@ export interface WordPressProductPayload {
 export interface WordPressBulkUpdatePayload {
   price_table_id: number;
   table_destination_id?: number;
+  table_name?: string;
   last_update_time: number; // Unix timestamp in seconds (Math.floor(Date.now() / 1000)) for WordPress get_post_meta($priceTableId, 'last_update_time', true)
   cache_version?: number; // Cache busting version for WordPress _price_table_cache_v
   batch_index?: number;
@@ -52,50 +54,65 @@ export async function publishTableToWordPress(
   const settings = schema.global_settings;
   const targetUrl = `${settings.wordpress_url.replace(/\/$/, '')}/wp-json/price-system/v1/bulk-update`;
   const token = settings.wordpress_api_token;
+  const timeoutMs = (settings.wordpress_timeout_sec || 30) * 1000;
 
   const targetTable = schema.price_tables.find((t) => t.id === priceTableId);
-  const destinationTableId = targetTable?.destination_id || targetTable?.id || priceTableId;
+  let destinationTableId = targetTable?.destination_id || targetTable?.id || priceTableId;
   const unixNow = Math.floor(Date.now() / 1000);
   const nextCacheVersion = ((targetTable?.cache_version || 1) + 1);
 
-  if (products.length === 0) {
-    // User Requirement: Ensure last_update_time is ALWAYS updated on destination table even if 0 products changed
-    await updateWordPressTableTime(priceTableId, unixNow);
+  const normalizedProducts = products.map((p) => {
+    const roundedPrice = roundUpTo50(p.price_with_vat ?? p.price);
     return {
-      success: true,
+      ...p,
+      price: roundedPrice,
+      price_with_vat: roundedPrice
+    };
+  });
+
+  if (normalizedProducts.length === 0) {
+    // User Requirement: Ensure last_update_time is ALWAYS updated on destination table even if 0 products changed
+    const timeRes = await updateWordPressTableTime(priceTableId, unixNow);
+    return {
+      success: timeRes.success,
       updated: 0,
       failed: 0,
       items: [],
-      message: 'تاریخ بروزرسانی جدول قیمت با موفقیت در وردپرس ثبت شد.'
+      message: timeRes.message
     };
   }
 
   const batchSize = settings.sync_batch_size || 25;
   const delayMs = settings.sync_batch_delay_ms !== undefined ? settings.sync_batch_delay_ms : 250;
-  const batches = chunkArray(products, batchSize);
+  const batches = chunkArray(normalizedProducts, batchSize);
 
   db.log(
     'INFO',
-    `ارسال دسته‌ای قیمت‌ها به وب‌سایت وردپرس/ووکامرس (${products.length} محصول در ${batches.length} بسته، هر بسته ${batchSize} تایی، last_update_time=${unixNow})...`,
-    { priceTableId, destinationTableId, unixNow, count: products.length, batches: batches.length, batchSize, targetUrl },
+    `ارسال دسته‌ای قیمت‌ها به وب‌سایت وردپرس/ووکامرس (${normalizedProducts.length} محصول در ${batches.length} بسته، هر بسته ${batchSize} تایی، last_update_time=${unixNow})...`,
+    { priceTableId, destinationTableId, unixNow, count: normalizedProducts.length, batches: batches.length, batchSize, targetUrl },
     { price_table_id: priceTableId }
   );
 
   const allItems: WordPressItemResult[] = [];
   let totalUpdated = 0;
   let totalFailed = 0;
+  let tableTimeConfirmedByBulk = false;
 
   for (let i = 0; i < batches.length; i++) {
     const currentBatch = batches[i];
     const payload: WordPressBulkUpdatePayload = {
       price_table_id: destinationTableId,
       table_destination_id: destinationTableId,
+      table_name: targetTable?.name,
       last_update_time: unixNow,
       cache_version: nextCacheVersion,
       products: currentBatch,
       batch_index: i + 1,
       total_batches: batches.length
     };
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetch(targetUrl, {
@@ -104,19 +121,36 @@ export async function publishTableToWordPress(
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
         const errText = await response.text();
         throw new Error(`پاسخ ناموفق از وردپرس در بسته ${i + 1} (${response.status}): ${errText.slice(0, 150)}`);
       }
 
-      const data = (await response.json()) as WordPressPublishResponse;
+      const data = (await response.json()) as WordPressPublishResponse & {
+        price_table_id?: number;
+        last_update_time?: number;
+        last_update_time_updated?: boolean;
+      };
       totalUpdated += data.updated || 0;
       totalFailed += data.failed || 0;
       if (data.items) allItems.push(...data.items);
+
+      if (data.price_table_id && data.price_table_id > 0 && targetTable) {
+        if (!targetTable.destination_id || targetTable.destination_id === targetTable.id) {
+          targetTable.destination_id = data.price_table_id;
+          destinationTableId = data.price_table_id;
+        }
+      }
+      if (data.last_update_time && data.price_table_id && data.price_table_id > 0) {
+        tableTimeConfirmedByBulk = data.last_update_time_updated !== false;
+      }
     } catch (err: any) {
+      clearTimeout(timeoutId);
       if (targetUrl.includes('localhost:3000/api/mock-wordpress')) {
         const simulatedItems: WordPressItemResult[] = currentBatch.map((p) => ({
           post_id: p.post_id,
@@ -124,17 +158,18 @@ export async function publishTableToWordPress(
           success: true
         }));
         totalUpdated += currentBatch.length;
+        tableTimeConfirmedByBulk = true;
         allItems.push(...simulatedItems);
       } else {
         const failedItems: WordPressItemResult[] = currentBatch.map((p) => ({
           post_id: p.post_id,
           new_price: p.price,
           success: false,
-          error: err.message
+          error: err.name === 'AbortError' ? `مهلت پاسخ وردپرس به پایان رسید (${timeoutMs / 1000} ثانیه)` : err.message
         }));
         totalFailed += currentBatch.length;
         allItems.push(...failedItems);
-        db.log('ERROR', `خطا در ارسال بسته ${i + 1} قیمت‌ها به وردپرس: ${err.message}`, { error: err.message }, { price_table_id: priceTableId });
+        db.log('ERROR', `خطا در ارسال بسته ${i + 1} قیمت‌ها به وردپرس: ${failedItems[0].error}`, { error: failedItems[0].error }, { price_table_id: priceTableId });
       }
     }
 
@@ -145,24 +180,26 @@ export async function publishTableToWordPress(
   }
 
   const result: WordPressPublishResponse = {
-    success: totalFailed === 0,
+    success: totalFailed === 0 && totalUpdated > 0,
     updated: totalUpdated,
     failed: totalFailed,
     items: allItems,
-    message: `انتشار دسته‌ای ${products.length} محصول در ${batches.length} بسته انجام شد (${totalUpdated} موفق، ${totalFailed} ناموفق).`
+    message: `انتشار دسته‌ای ${normalizedProducts.length} محصول در ${batches.length} بسته انجام شد (${totalUpdated} موفق، ${totalFailed} ناموفق).`
   };
 
-  if (result.success && targetTable) {
+  // Even on partial success (totalUpdated > 0), record last_update_time and guarantee destination timestamp update
+  if ((result.success || totalUpdated > 0) && targetTable) {
     targetTable.last_update_time = unixNow;
     targetTable.cache_version = nextCacheVersion;
     targetTable.last_synced_at = new Date().toISOString();
-    targetTable.sync_status = 'SYNCED';
+    targetTable.sync_status = totalFailed === 0 ? 'SYNCED' : 'FAILED';
     db.save();
   }
 
-  // Explicit secondary guarantee: ensure last_update_time is updated via dedicated endpoint
-  if (result.success) {
-    await updateWordPressTableTime(priceTableId, unixNow);
+  if (result.success || totalUpdated > 0) {
+    if (!tableTimeConfirmedByBulk) {
+      await updateWordPressTableTime(priceTableId, unixNow);
+    }
   }
 
   db.log(
@@ -187,30 +224,48 @@ export async function updateWordPressTableTime(
   const settings = schema.global_settings;
   const baseUrl = (settings.wordpress_url || '').replace(/\/$/, '');
   const token = settings.wordpress_api_token || '';
+  const timeoutMs = (settings.wordpress_timeout_sec || 30) * 1000;
 
   const targetTable = schema.price_tables.find((t) => t.id === priceTableId);
   const wpTableId = targetTable?.destination_id || targetTable?.id || priceTableId;
   const unixNow = customTimestamp || Math.floor(Date.now() / 1000);
   const nextCacheVersion = (targetTable?.cache_version || 1) + 1;
 
-  if (targetTable) {
-    targetTable.last_update_time = unixNow;
-    targetTable.cache_version = nextCacheVersion;
-    targetTable.last_synced_at = new Date().toISOString();
-    targetTable.sync_status = 'SYNCED';
-    db.save();
-  }
+  // Gather product post_ids linked to this table so WP plugin can resolve the `price` post even if destination_id wasn't set
+  const relatedPostIds = schema.products
+    .filter((p) => {
+      if (p.price_table_id === priceTableId) return true;
+      if (targetTable?.manual_product_ids?.includes(p.post_id)) return true;
+      if (
+        targetTable?.factory_id &&
+        targetTable?.category_id &&
+        p.factory_id === targetTable.factory_id &&
+        p.category_id === targetTable.category_id
+      ) {
+        return true;
+      }
+      return false;
+    })
+    .map((p) => p.post_id || p.destination_id)
+    .filter((id): id is number => Boolean(id && id > 0));
 
   if (!baseUrl) {
     return {
       success: false,
-      last_update_time: unixNow,
+      last_update_time: targetTable?.last_update_time || 0,
       message: 'آدرس وردپرس در تنظیمات سامانه مشخص نشده است.'
     };
   }
 
   // Local mock testing
   if (baseUrl.includes('localhost:3000/api/mock-wordpress')) {
+    if (targetTable) {
+      targetTable.last_update_time = unixNow;
+      targetTable.cache_version = nextCacheVersion;
+      targetTable.last_synced_at = new Date().toISOString();
+      targetTable.sync_status = 'SYNCED';
+      db.save();
+    }
     db.log('INFO', `[شبیه‌ساز وردپرس] متای last_update_time جدول ${wpTableId} با موفقیت به ${unixNow} بروز شد.`);
     return {
       success: true,
@@ -219,9 +274,26 @@ export async function updateWordPressTableTime(
     };
   }
 
+  const attemptErrors: string[] = [];
+
+  const applySuccess = (resolvedWpId?: number) => {
+    if (targetTable) {
+      if (resolvedWpId && resolvedWpId > 0 && (!targetTable.destination_id || targetTable.destination_id === targetTable.id)) {
+        targetTable.destination_id = resolvedWpId;
+      }
+      targetTable.last_update_time = unixNow;
+      targetTable.cache_version = nextCacheVersion;
+      targetTable.last_synced_at = new Date().toISOString();
+      targetTable.sync_status = 'SYNCED';
+      db.save();
+    }
+  };
+
   // 1. Try dedicated endpoint /wp-json/price-system/v1/update-table-time
   try {
     const endpoint1 = `${baseUrl}/wp-json/price-system/v1/update-table-time`;
+    const c1 = new AbortController();
+    const t1 = setTimeout(() => c1.abort(), timeoutMs);
     const res1 = await fetch(endpoint1, {
       method: 'POST',
       headers: {
@@ -231,15 +303,22 @@ export async function updateWordPressTableTime(
       body: JSON.stringify({
         price_table_id: wpTableId,
         table_destination_id: wpTableId,
+        table_name: targetTable?.name || '',
+        product_post_ids: relatedPostIds,
         last_update_time: unixNow,
         cache_version: nextCacheVersion
-      })
+      }),
+      signal: c1.signal
     });
+    clearTimeout(t1);
 
     if (res1.ok) {
-      db.log('INFO', `متای last_update_time جدول ${wpTableId} در وردپرس به ${unixNow} تغییر یافت.`, {
+      const data1 = await res1.json().catch(() => ({}));
+      const finalWpId = data1?.price_table_id ? Number(data1.price_table_id) : wpTableId;
+      applySuccess(finalWpId);
+      db.log('INFO', `متای last_update_time جدول ${finalWpId} در وردپرس به ${unixNow} تغییر یافت.`, {
         tableId: priceTableId,
-        wpTableId,
+        wpTableId: finalWpId,
         last_update_time: unixNow
       });
       return {
@@ -247,14 +326,19 @@ export async function updateWordPressTableTime(
         last_update_time: unixNow,
         message: `تاریخ بروزرسانی جدول در وردپرس با موفقیت تغییر کرد.`
       };
+    } else {
+      const errTxt = await res1.text().catch(() => '');
+      attemptErrors.push(`update-table-time (${res1.status}): ${errTxt.slice(0, 120)}`);
     }
-  } catch {
-    // Continue to next fallback
+  } catch (err: any) {
+    attemptErrors.push(`update-table-time: ${err.name === 'AbortError' ? 'Timeout' : err.message}`);
   }
 
-  // 2. Fallback: try bulk-update endpoint with table ID and timestamp
+  // 2. Fallback: try bulk-update endpoint with table ID, product_post_ids, and timestamp
   try {
     const endpoint2 = `${baseUrl}/wp-json/price-system/v1/bulk-update`;
+    const c2 = new AbortController();
+    const t2 = setTimeout(() => c2.abort(), timeoutMs);
     const res2 = await fetch(endpoint2, {
       method: 'POST',
       headers: {
@@ -264,28 +348,40 @@ export async function updateWordPressTableTime(
       body: JSON.stringify({
         price_table_id: wpTableId,
         table_destination_id: wpTableId,
+        table_name: targetTable?.name || '',
+        product_post_ids: relatedPostIds,
         last_update_time: unixNow,
         cache_version: nextCacheVersion,
         products: []
-      })
+      }),
+      signal: c2.signal
     });
+    clearTimeout(t2);
 
     if (res2.ok) {
-      db.log('INFO', `متای last_update_time جدول ${wpTableId} از طریق bulk-update به ${unixNow} تنظیم شد.`);
+      const data2 = await res2.json().catch(() => ({}));
+      const finalWpId = data2?.price_table_id ? Number(data2.price_table_id) : wpTableId;
+      applySuccess(finalWpId);
+      db.log('INFO', `متای last_update_time جدول ${finalWpId} از طریق bulk-update به ${unixNow} تنظیم شد.`);
       return {
         success: true,
         last_update_time: unixNow,
         message: `تاریخ بروزرسانی جدول در وردپرس با موفقیت تغییر کرد.`
       };
+    } else {
+      const errTxt = await res2.text().catch(() => '');
+      attemptErrors.push(`bulk-update (${res2.status}): ${errTxt.slice(0, 120)}`);
     }
-  } catch {
-    // Continue to next fallback
+  } catch (err: any) {
+    attemptErrors.push(`bulk-update: ${err.name === 'AbortError' ? 'Timeout' : err.message}`);
   }
 
   // 3. Fallback: WordPress standard REST API for post type 'price'
   try {
     const endpoint3 = `${baseUrl}/wp-json/wp/v2/price/${wpTableId}`;
-    await fetch(endpoint3, {
+    const c3 = new AbortController();
+    const t3 = setTimeout(() => c3.abort(), timeoutMs);
+    const res3 = await fetch(endpoint3, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -296,16 +392,38 @@ export async function updateWordPressTableTime(
           last_update_time: unixNow,
           _price_table_cache_v: nextCacheVersion
         }
-      })
+      }),
+      signal: c3.signal
     });
-  } catch {
-    // ignore
+    clearTimeout(t3);
+
+    if (res3.ok) {
+      applySuccess(wpTableId);
+      db.log('INFO', `متای last_update_time جدول ${wpTableId} از طریق REST استاندارد وردپرس به ${unixNow} تنظیم شد.`);
+      return {
+        success: true,
+        last_update_time: unixNow,
+        message: `تاریخ بروزرسانی جدول در وردپرس با موفقیت ثبت شد.`
+      };
+    } else {
+      const errTxt = await res3.text().catch(() => '');
+      attemptErrors.push(`wp/v2/price (${res3.status}): ${errTxt.slice(0, 120)}`);
+    }
+  } catch (err: any) {
+    attemptErrors.push(`wp/v2/price: ${err.name === 'AbortError' ? 'Timeout' : err.message}`);
   }
 
+  const errSummary = attemptErrors.join(' | ') || 'عدم پاسخ از سرور وردپرس';
+  db.log('ERROR', `خطا در ثبت last_update_time برای جدول ${wpTableId} در وردپرس: ${errSummary}`, {
+    tableId: priceTableId,
+    wpTableId,
+    errors: attemptErrors
+  }, { price_table_id: priceTableId });
+
   return {
-    success: true,
-    last_update_time: unixNow,
-    message: `درخواست بروزرسانی last_update_time برای جدول ${wpTableId} به وردپرس ارسال شد.`
+    success: false,
+    last_update_time: targetTable?.last_update_time || 0,
+    message: `ثبت تاریخ بروزرسانی جدول در وردپرس ناموفق بود: ${errSummary}`
   };
 }
 
@@ -612,7 +730,9 @@ export async function syncProductsToDestination(overrideBatchSize?: number): Pro
     const f = schema.factories.find((fac) => fac.id === p.factory_id);
     const t = schema.price_tables.find((tbl) => tbl.id === p.price_table_id);
     const vatPercent = typeof t?.vat_percent === 'number' ? t.vat_percent : ((settings as any)?.default_vat_percent ?? 10);
-    const priceWithVat = p.price_with_vat ?? (p.current_price > 0 && vatPercent > 0 ? Math.round(p.current_price * (1 + vatPercent / 100)) : p.current_price);
+    const priceWithVat = p.price_with_vat
+      ? roundUpTo50(p.price_with_vat)
+      : calculatePriceWithVat(p.current_price, vatPercent);
     return {
       id: p.id,
       post_id: p.post_id,

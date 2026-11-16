@@ -168,3 +168,24 @@ export function calculateMinimumPrices(
 
   return result;
 }
+
+/**
+ * Rounds any positive price UP to the nearest multiple of 50 Toman.
+ * Examples: 780 -> 800, 730 -> 750, 750 -> 750, 168799.4 -> 168800
+ */
+export function roundUpTo50(price: number): number {
+  if (!price || price <= 0 || !Number.isFinite(price)) return 0;
+  // Eliminate IEEE-754 floating point epsilon noise (e.g. 5000 * 1.1 = 5500.000000000001)
+  const cleaned = Math.round(price * 1e6) / 1e6;
+  return Math.ceil(cleaned / 50) * 50;
+}
+
+/**
+ * Calculates final price including VAT and rounds UP to the nearest multiple of 50 Toman.
+ */
+export function calculatePriceWithVat(basePrice: number, vatPercent: number): number {
+  if (!basePrice || basePrice <= 0 || !Number.isFinite(basePrice)) return 0;
+  const rawWithVat = vatPercent > 0 ? (basePrice * (100 + vatPercent)) / 100 : basePrice;
+  return roundUpTo50(rawWithVat);
+}
+

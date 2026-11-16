@@ -117,20 +117,33 @@ export class PlaywrightLoadedPage implements LoadedPage {
       if (count > 0) {
         const values: string[] = [];
         for (let i = 0; i < count; i++) {
+          let extracted = '';
           try {
             const txt = await locator.nth(i).innerText({ timeout: 2000 });
-            values.push(txt.trim());
+            extracted = txt.trim();
           } catch {
-            const textContent = await locator.nth(i).textContent();
-            values.push(textContent?.trim() || '');
+            // fallback below
+          }
+          if (!extracted) {
+            try {
+              const textContent = await locator.nth(i).textContent();
+              extracted = textContent?.trim() || '';
+            } catch {
+              extracted = '';
+            }
+          }
+          if (extracted) {
+            values.push(extracted);
           }
         }
-        return {
-          success: true,
-          count,
-          values,
-          firstValue: values[0] || ''
-        };
+        if (values.length > 0) {
+          return {
+            success: true,
+            count: values.length,
+            values,
+            firstValue: values[0] || ''
+          };
+        }
       }
     } catch {
       // In case locator syntax had an issue, fallback to evaluating rendered HTML

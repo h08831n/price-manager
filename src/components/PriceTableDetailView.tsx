@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ArrowRight,
   Play,
@@ -71,6 +71,7 @@ interface PriceTableDetailViewProps {
   onOpenPicker: (url: string, sourceId?: number, onSelect?: (xpath: string) => void, target?: 'TABLE_UPDATE' | 'PRODUCT_UPDATE' | 'PRODUCT_PRICE') => void;
   onOpenTester: (sourceId: number, url: string, xpath?: string, type?: 'PRICE' | 'DATE', onApply?: (xpath: string) => void) => void;
   onRetryPublish: (revisionId: number) => Promise<void>;
+  onRefresh?: () => Promise<void> | void;
 }
 
 export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
@@ -96,7 +97,8 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
   onClearTableSourceActions,
   onOpenPicker,
   onOpenTester,
-  onRetryPublish
+  onRetryPublish,
+  onRefresh
 }) => {
   const [activeTab, setActiveTab] = useState<'sources' | 'prices' | 'settings'>('sources');
   const [priceSearchTerm, setPriceSearchTerm] = useState('');
@@ -123,19 +125,34 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
   const [settingsSavedSuccess, setSettingsSavedSuccess] = useState(false);
   const [isSyncingTime, setIsSyncingTime] = useState(false);
   const [syncTimeMessage, setSyncTimeMessage] = useState<string | null>(null);
+  const [syncedLastUpdateTime, setSyncedLastUpdateTime] = useState<number | undefined>(table.last_update_time);
+
+  useEffect(() => {
+    setSyncedLastUpdateTime(table.last_update_time);
+  }, [table.id, table.last_update_time]);
 
   const handleSyncWordpressTime = async () => {
     setIsSyncingTime(true);
     setSyncTimeMessage(null);
     try {
+      const token = localStorage.getItem('crawler_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
       const res = await fetch(`/api/price-tables/${table.id}/update-wordpress-time`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ last_update_time: Math.floor(Date.now() / 1000) })
       });
       const data = await res.json();
-      if (data.success) {
-        table.last_update_time = data.last_update_time || Math.floor(Date.now() / 1000);
+      if (res.ok && data.success) {
+        const updatedTs = data.last_update_time || Math.floor(Date.now() / 1000);
+        setSyncedLastUpdateTime(updatedTs);
+        setSyncTimeMessage('تاریخ بروزرسانی جدول با موفقیت در وردپرس ثبت و ذخیره شد.');
+        if (onRefresh) {
+          await onRefresh();
+        }
       } else {
         setSyncTimeMessage(`خطا: ${data.message || data.error || 'ارسال ناموفق'}`);
       }
@@ -672,8 +689,8 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
               <span>
                 آخرین بروزرسانی در وردپرس:{' '}
                 <strong className="text-emerald-700 font-mono">
-                  {table.last_update_time
-                    ? new Date(table.last_update_time * 1000).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+                  {(syncedLastUpdateTime ?? table.last_update_time)
+                    ? new Date((syncedLastUpdateTime ?? table.last_update_time)! * 1000).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
                     : 'ثبت نشده'}
                 </strong>
               </span>
@@ -1204,11 +1221,21 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
                           ? Math.max(0, minPrice + effectiveAdj)
                           : (product.current_price || 0);
 
+                      const roundUpTo50 = (val: number): number => {
+                        if (!Number.isFinite(val) || val <= 0) return 0;
+                        const cleaned = Math.round(val * 1e6) / 1e6;
+                        return Math.ceil(cleaned / 50) * 50;
+                      };
+
+                      const computedVatPrice =
+                        baseCalcPrice > 0
+                          ? roundUpTo50(vatPercent > 0 ? (baseCalcPrice * (100 + vatPercent)) / 100 : baseCalcPrice)
+                          : 0;
+
                       const finalVatPrice =
-                        product.price_with_vat ||
-                        (baseCalcPrice > 0
-                          ? Math.round(baseCalcPrice * (1 + vatPercent / 100))
-                          : 0);
+                        computedVatPrice > 0
+                          ? computedVatPrice
+                          : (product.price_with_vat ? roundUpTo50(product.price_with_vat) : 0);
 
                       return (
                         <tr key={product.id} className="hover:bg-gray-50/80 transition-colors">
@@ -1639,11 +1666,18 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
                         {Array.isArray(sourceTestReports[source.id].product_results) &&
                          sourceTestReports[source.id].product_results.length > 0 && (
                           <div className="bg-white rounded border border-gray-200 overflow-hidden">
-                            <div className="px-3 py-2 bg-gray-50 font-semibold text-gray-700 text-[11px] border-b border-gray-200 flex justify-between">
+                            <div className="px-3 py-2 bg-gray-50 font-semibold text-gray-700 text-[11px] border-b border-gray-200 flex justify-between items-center">
                               <span>وضعیت سلکتورهای کالاهای این منبع:</span>
-                              <span className="text-emerald-700 font-bold">
-                                {sourceTestReports[source.id].products_extracted} موفق از {sourceTestReports[source.id].product_results.length} کالا
-                              </span>
+                              {sourceTestReports[source.id].stale_date_skipped ||
+                              sourceTestReports[source.id].source_status === 'NOT_UPDATED' ? (
+                                <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-bold">
+                                  متوقف به‌علت قدیمی بودن تاریخ ({sourceTestReports[source.id].product_results.length} کالا)
+                                </span>
+                              ) : (
+                                <span className="text-emerald-700 font-bold">
+                                  {sourceTestReports[source.id].products_extracted} موفق از {sourceTestReports[source.id].product_results.length} کالا
+                                </span>
+                              )}
                             </div>
                             <div className="divide-y divide-gray-100 max-h-48 overflow-y-auto">
                               {sourceTestReports[source.id].product_results.map((pr: any) => (
@@ -1657,9 +1691,13 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
                                       <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-mono">
                                         {Number(pr.extracted_price).toLocaleString('fa-IR')} تومان
                                       </span>
+                                    ) : pr.status === 'SKIPPED_STALE_DATE' || pr.status === 'NOT_UPDATED' ? (
+                                      <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-medium">
+                                        {pr.error || 'استخراج نشد (تاریخ بروز نیست)'}
+                                      </span>
                                     ) : (
                                       <span className="text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 font-medium">
-                                        المان با این XPath یافت نشد
+                                        {pr.error || 'المان با این XPath یافت نشد'}
                                       </span>
                                     )}
                                   </div>

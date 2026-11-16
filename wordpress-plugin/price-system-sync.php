@@ -3,7 +3,7 @@
  * Plugin Name: Price System Collector Synchronizer
  * Plugin URI: https://example.com/price-system
  * Description: Custom secure REST API for automated WooCommerce product price synchronization from Price Collector System.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Price System Architecture Team
  * Text Domain: price-system-sync
  * Domain Path: /languages
@@ -136,18 +136,224 @@ class PriceSystemSyncPlugin {
     }
 
     /**
+     * Resolve actual WordPress `price` post ID using explicit ID, table name, or connected products
+     */
+    private function resolve_price_table_post_id($candidate_id, $params = array(), $product_post_ids = array()) {
+        $ids_to_check = array_filter(array(
+            intval($candidate_id),
+            isset($params['table_destination_id']) ? intval($params['table_destination_id']) : 0,
+            isset($params['destination_id']) ? intval($params['destination_id']) : 0,
+            isset($params['id']) ? intval($params['id']) : 0,
+        ));
+
+        foreach ($ids_to_check as $cid) {
+            if ($cid > 0) {
+                $p = get_post($cid);
+                if ($p && $p->post_type === 'price') {
+                    return $cid;
+                }
+            }
+        }
+
+        // Check by table name if provided
+        if (!empty($params['table_name'])) {
+            $table_title = sanitize_text_field($params['table_name']);
+            $matching_tables = get_posts(array(
+                'post_type'      => 'price',
+                'post_status'    => array('publish', 'draft', 'pending', 'private'),
+                'title'          => $table_title,
+                'posts_per_page' => 1,
+                'fields'         => 'ids',
+            ));
+            if (!empty($matching_tables)) {
+                return intval($matching_tables[0]);
+            }
+        }
+
+        // Check via connected product post_ids
+        if (!empty($product_post_ids)) {
+            foreach ($product_post_ids as $pid) {
+                $pid = intval($pid);
+                if ($pid <= 0) continue;
+                $associated_tbl = intval(get_post_meta($pid, '_price_system_table_id', true));
+                if ($associated_tbl > 0) {
+                    $tp = get_post($associated_tbl);
+                    if ($tp && $tp->post_type === 'price') {
+                        return $associated_tbl;
+                    }
+                }
+            }
+
+            // Inspect all 'price' posts (ACF 'products' field or matching company+product_cat)
+            $all_price_posts = get_posts(array(
+                'post_type'      => 'price',
+                'post_status'    => array('publish', 'draft', 'pending', 'private'),
+                'posts_per_page' => -1,
+            ));
+
+            if (!empty($all_price_posts)) {
+                $first_pid = intval($product_post_ids[0]);
+                $first_company = ($first_pid > 0 && taxonomy_exists('company')) ? wp_get_post_terms($first_pid, 'company', array('fields' => 'ids')) : array();
+                $first_cats = ($first_pid > 0 && taxonomy_exists('product_cat')) ? wp_get_post_terms($first_pid, 'product_cat', array('fields' => 'ids')) : array();
+
+                foreach ($all_price_posts as $pp) {
+                    if (function_exists('get_field')) {
+                        $acf_products = get_field('products', $pp->ID);
+                        if (!empty($acf_products) && is_array($acf_products)) {
+                            foreach ($acf_products as $row) {
+                                $prod_item = isset($row['products_product']) ? $row['products_product'] : (is_numeric($row) ? $row : null);
+                                $item_id = ($prod_item instanceof WP_Post) ? $prod_item->ID : (is_numeric($prod_item) ? intval($prod_item) : 0);
+                                if ($item_id > 0 && in_array($item_id, $product_post_ids)) {
+                                    return $pp->ID;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Fallback: taxonomy match (company + product_cat)
+                if (!empty($first_company) && !empty($first_cats) && !is_wp_error($first_company) && !is_wp_error($first_cats)) {
+                    foreach ($all_price_posts as $pp) {
+                        $t_company = wp_get_post_terms($pp->ID, 'company', array('fields' => 'ids'));
+                        $t_cats = wp_get_post_terms($pp->ID, 'product_cat', array('fields' => 'ids'));
+                        if (
+                            !is_wp_error($t_company) && !empty($t_company) &&
+                            !is_wp_error($t_cats) && !empty($t_cats) &&
+                            array_intersect($first_company, $t_company) &&
+                            array_intersect($first_cats, $t_cats)
+                        ) {
+                            return $pp->ID;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Last resort: return candidate ID if post exists at all
+        foreach ($ids_to_check as $cid) {
+            if ($cid > 0 && get_post($cid)) {
+                return $cid;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Update `last_update_time` post meta and thoroughly clear table & page caches
+     */
+    private function apply_table_last_update_time($price_table_id, $timestamp, $requested_cache_version = 0) {
+        global $wpdb;
+
+        if ($price_table_id <= 0) {
+            return false;
+        }
+
+        $timestamp = intval($timestamp) > 0 ? intval($timestamp) : time();
+        update_post_meta($price_table_id, 'last_update_time', $timestamp);
+
+        $current_v = (int) get_post_meta($price_table_id, '_price_table_cache_v', true);
+        if ($current_v < 1) $current_v = 1;
+        $next_v = max($current_v + 1, intval($requested_cache_version));
+        update_post_meta($price_table_id, '_price_table_cache_v', $next_v);
+
+        clean_post_cache($price_table_id);
+
+        // Delete exact transient + all generateDataTable hashed transients: price_{$id}_v...
+        delete_transient('price_' . $price_table_id);
+        if (isset($wpdb) && !empty($wpdb->options)) {
+            $like1 = $wpdb->esc_like('_transient_price_' . $price_table_id . '_') . '%';
+            $like2 = $wpdb->esc_like('_transient_timeout_price_' . $price_table_id . '_') . '%';
+            $wpdb->query($wpdb->prepare(
+                "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                $like1,
+                $like2
+            ));
+        }
+
+        wp_cache_delete('price_' . $price_table_id, 'price_table');
+        if (function_exists('wp_cache_flush_group')) {
+            @wp_cache_flush_group('price_table');
+        }
+
+        // Purge common WordPress page cache plugins if installed
+        try {
+            do_action('litespeed_purge_post', $price_table_id);
+            do_action('litespeed_purge_all');
+            if (function_exists('rocket_clean_post')) {
+                rocket_clean_post($price_table_id);
+            }
+            if (function_exists('w3tc_flush_post')) {
+                w3tc_flush_post($price_table_id);
+            }
+            do_action('price_system_table_time_updated', $price_table_id, $timestamp, $next_v);
+        } catch (\Throwable $e) {
+            // Non-fatal cache hook error
+        }
+
+        return $next_v;
+    }
+
+    /**
+     * Safely update WooCommerce product price fields, CRUD object, and lookup tables
+     */
+    private function update_woocommerce_product_price($post_id, $new_price) {
+        update_post_meta($post_id, '_regular_price', $new_price);
+        $existing_sale = get_post_meta($post_id, '_sale_price', true);
+        if ($existing_sale !== '' && $existing_sale !== false) {
+            delete_post_meta($post_id, '_sale_price');
+        }
+        update_post_meta($post_id, '_price', $new_price);
+
+        if (function_exists('wc_get_product')) {
+            try {
+                $wc_product = wc_get_product($post_id);
+                if ($wc_product) {
+                    $wc_product->set_regular_price((string) $new_price);
+                    if ($wc_product->get_sale_price() !== '') {
+                        $wc_product->set_sale_price('');
+                    }
+                    $wc_product->set_price((string) $new_price);
+                    $wc_product->save();
+                    if ($wc_product->is_type('variation') && $wc_product->get_parent_id() && class_exists('WC_Product_Variable')) {
+                        WC_Product_Variable::sync($wc_product->get_parent_id());
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Keep direct meta update already applied above
+            }
+        }
+
+        if (function_exists('wc_delete_product_transients')) {
+            wc_delete_product_transients($post_id);
+        }
+        clean_post_cache($post_id);
+    }
+
+    /**
      * Handle Bulk Update of Product Prices
      */
     public function handle_bulk_update($request) {
         $params = $request->get_json_params();
 
-        if (empty($params['products']) || !is_array($params['products'])) {
-            return new WP_Error('invalid_payload', 'Products array is required.', array('status' => 400));
-        }
-
-        $price_table_id = isset($params['price_table_id']) ? intval($params['price_table_id']) : 0;
+        $raw_table_id = isset($params['price_table_id']) ? intval($params['price_table_id']) : 0;
         $timestamp = !empty($params['last_update_time']) ? intval($params['last_update_time']) : time();
-        $products = $params['products'];
+        $requested_cache_v = isset($params['cache_version']) ? intval($params['cache_version']) : 0;
+        $products = isset($params['products']) && is_array($params['products']) ? $params['products'] : array();
+        $product_post_ids = isset($params['product_post_ids']) && is_array($params['product_post_ids']) ? array_map('intval', $params['product_post_ids']) : array();
+
+        foreach ($products as $p_item) {
+            if (!empty($p_item['post_id'])) {
+                $product_post_ids[] = intval($p_item['post_id']);
+            }
+        }
+        $product_post_ids = array_values(array_unique(array_filter($product_post_ids)));
+
+        $price_table_id = $this->resolve_price_table_post_id($raw_table_id, $params, $product_post_ids);
+
+        if (empty($products) && $price_table_id <= 0) {
+            return new WP_Error('invalid_payload', 'Products array or valid price_table_id is required.', array('status' => 400));
+        }
 
         $updated_count = 0;
         $failed_count = 0;
@@ -171,100 +377,75 @@ class PriceSystemSyncPlugin {
                 continue;
             }
 
-            // Verify post exists and is a valid product
-            $post = get_post($post_id);
-            if (!$post || !in_array($post->post_type, array('product', 'product_variation'))) {
+            try {
+                // Verify post exists and is a valid product
+                $post = get_post($post_id);
+                if (!$post || !in_array($post->post_type, array('product', 'product_variation'))) {
+                    $failed_count++;
+                    $results[] = array(
+                        'post_id' => $post_id,
+                        'success' => false,
+                        'error'   => 'پست با این شناسه یافت نشد یا از نوع محصول ووکامرس نیست'
+                    );
+                    continue;
+                }
+
+                $old_price = floatval(get_post_meta($post_id, '_price', true));
+                $price_diff = ($old_price > 0 && $new_price > 0) ? abs($new_price - $old_price) : 0;
+                $price_status = 0; // 0 = ثابت (Fixed)
+                if ($old_price > 0 && $new_price > 0) {
+                    if ($new_price > $old_price) {
+                        $price_status = 2; // افزایش قیمت (Up arrow)
+                    } elseif ($new_price < $old_price) {
+                        $price_status = 1; // کاهش قیمت (Down arrow)
+                    }
+                }
+
+                // Update WooCommerce standard price fields & CRUD object
+                $this->update_woocommerce_product_price($post_id, $new_price);
+                update_post_meta($post_id, 'price_status', $price_status);
+                update_post_meta($post_id, 'price_diff', $price_diff);
+                update_post_meta($post_id, '_price_system_last_sync', current_time('mysql'));
+                if ($price_table_id > 0) {
+                    update_post_meta($post_id, '_price_system_table_id', $price_table_id);
+                }
+
+                // Safely record sent price into charting_price without letting any error abort remaining items
+                $this->record_charting_price($post_id, $new_price, $base_price, $price_table_id, $timestamp);
+
+                $updated_count++;
+                $results[] = array(
+                    'post_id'      => $post_id,
+                    'old_price'    => $old_price,
+                    'new_price'    => $new_price,
+                    'price_status' => $price_status,
+                    'price_diff'   => $price_diff,
+                    'success'      => true
+                );
+            } catch (\Throwable $e) {
                 $failed_count++;
                 $results[] = array(
                     'post_id' => $post_id,
                     'success' => false,
-                    'error'   => 'پست با این شناسه یافت نشد یا از نوع محصول ووکامرس نیست'
+                    'error'   => $e->getMessage()
                 );
-                continue;
-            }
-
-            $old_price = floatval(get_post_meta($post_id, '_price', true));
-            $price_diff = ($old_price > 0 && $new_price > 0) ? abs($new_price - $old_price) : 0;
-            $price_status = 0; // 0 = ثابت (Fixed)
-            if ($old_price > 0 && $new_price > 0) {
-                if ($new_price > $old_price) {
-                    $price_status = 2; // افزایش قیمت (Up arrow)
-                } elseif ($new_price < $old_price) {
-                    $price_status = 1; // کاهش قیمت (Down arrow)
-                }
-            }
-
-            // Update WooCommerce standard price fields
-            update_post_meta($post_id, '_regular_price', $new_price);
-            update_post_meta($post_id, '_price', $new_price);
-            update_post_meta($post_id, 'price_status', $price_status);
-            update_post_meta($post_id, 'price_diff', $price_diff);
-            update_post_meta($post_id, '_price_system_last_sync', current_time('mysql'));
-            update_post_meta($post_id, '_price_system_table_id', $price_table_id);
-
-            // Record sent price into charting_price table / plugin for chart history
-            $this->record_charting_price($post_id, $new_price, $base_price, $price_table_id, $timestamp);
-
-            // Clear WooCommerce transients
-            if (function_exists('wc_delete_product_transients')) {
-                wc_delete_product_transients($post_id);
-            }
-
-            $updated_count++;
-            $results[] = array(
-                'post_id'      => $post_id,
-                'old_price'    => $old_price,
-                'new_price'    => $new_price,
-                'price_status' => $price_status,
-                'price_diff'   => $price_diff,
-                'success'      => true
-            );
-        }
-
-        // If price_table_id is not explicitly passed, attempt to resolve from table_destination_id or destination_id
-        if ($price_table_id <= 0) {
-            if (isset($params['table_destination_id']) && intval($params['table_destination_id']) > 0) {
-                $price_table_id = intval($params['table_destination_id']);
-            } elseif (isset($params['destination_id']) && intval($params['destination_id']) > 0) {
-                $price_table_id = intval($params['destination_id']);
             }
         }
 
-        // If still 0, check if products have associated table id in postmeta
-        if ($price_table_id <= 0 && !empty($products)) {
-            foreach ($products as $p_check) {
-                $check_pid = isset($p_check['post_id']) ? intval($p_check['post_id']) : 0;
-                if ($check_pid > 0) {
-                    $associated_tbl = (int) get_post_meta($check_pid, '_price_system_table_id', true);
-                    if ($associated_tbl > 0) {
-                        $price_table_id = $associated_tbl;
-                        break;
-                    }
-                }
-            }
-        }
-
-        $timestamp = !empty($params['last_update_time']) ? intval($params['last_update_time']) : time();
-
-        // If price_table_id is resolved, update table's last_update_time and bump cache version
+        $next_cache_v = false;
         if ($price_table_id > 0) {
-            update_post_meta($price_table_id, 'last_update_time', $timestamp);
-            $current_v = (int) get_post_meta($price_table_id, '_price_table_cache_v', true);
-            if ($current_v < 1) $current_v = 1;
-            update_post_meta($price_table_id, '_price_table_cache_v', $current_v + 1);
-
-            // Invalidate transient caches for this price table
-            delete_transient('price_' . $price_table_id);
-            wp_cache_delete('price_' . $price_table_id, 'price_table');
+            $next_cache_v = $this->apply_table_last_update_time($price_table_id, $timestamp, $requested_cache_v);
         }
 
         return rest_ensure_response(array(
-            'success'          => true,
-            'price_table_id'   => $price_table_id,
-            'last_update_time' => $timestamp,
-            'updated'          => $updated_count,
-            'failed'           => $failed_count,
-            'items'            => $results
+            'success'                  => ($failed_count === 0),
+            'price_table_id'           => $price_table_id,
+            'last_update_time'         => $timestamp,
+            'last_update_time_updated' => ($price_table_id > 0),
+            'cache_version'            => $next_cache_v ?: 1,
+            'updated'                  => $updated_count,
+            'failed'                   => $failed_count,
+            'items'                    => $results
         ));
     }
 
@@ -273,40 +454,24 @@ class PriceSystemSyncPlugin {
      */
     public function handle_update_table_time($request) {
         $params = $request->get_json_params();
-        $price_table_id = isset($params['price_table_id']) ? intval($params['price_table_id']) : 0;
-        if ($price_table_id <= 0 && isset($params['table_destination_id'])) {
-            $price_table_id = intval($params['table_destination_id']);
-        }
-        if ($price_table_id <= 0 && isset($params['destination_id'])) {
-            $price_table_id = intval($params['destination_id']);
-        }
-        if ($price_table_id <= 0 && isset($params['id'])) {
-            $price_table_id = intval($params['id']);
-        }
+        $raw_table_id = isset($params['price_table_id']) ? intval($params['price_table_id']) : 0;
+        $product_post_ids = isset($params['product_post_ids']) && is_array($params['product_post_ids']) ? array_map('intval', $params['product_post_ids']) : array();
+
+        $price_table_id = $this->resolve_price_table_post_id($raw_table_id, $params, $product_post_ids);
 
         if ($price_table_id <= 0) {
-            return new WP_Error('invalid_table_id', 'شناسه معتبر جدول قیمت ارسال نشده است.', array('status' => 400));
+            return new WP_Error('invalid_table_id', 'جدول قیمت معتبری در وردپرس با این شناسه یا محصولات یافت نشد.', array('status' => 404));
         }
 
         $timestamp = !empty($params['last_update_time']) ? intval($params['last_update_time']) : time();
-
-        // Update post meta 'last_update_time'
-        update_post_meta($price_table_id, 'last_update_time', $timestamp);
-
-        // Bump cache version
-        $current_v = (int) get_post_meta($price_table_id, '_price_table_cache_v', true);
-        if ($current_v < 1) $current_v = 1;
-        update_post_meta($price_table_id, '_price_table_cache_v', $current_v + 1);
-
-        // Invalidate transient caches
-        delete_transient('price_' . $price_table_id);
-        wp_cache_delete('price_' . $price_table_id, 'price_table');
+        $requested_cache_v = isset($params['cache_version']) ? intval($params['cache_version']) : 0;
+        $next_cache_v = $this->apply_table_last_update_time($price_table_id, $timestamp, $requested_cache_v);
 
         return rest_ensure_response(array(
             'success'          => true,
             'price_table_id'   => $price_table_id,
             'last_update_time' => $timestamp,
-            'cache_version'    => $current_v + 1,
+            'cache_version'    => $next_cache_v ?: 1,
             'message'          => 'متای last_update_time جدول با موفقیت در وردپرس بروز شد.'
         ));
     }
@@ -329,19 +494,13 @@ class PriceSystemSyncPlugin {
         }
 
         $old_price = floatval(get_post_meta($post_id, '_price', true));
-
         $base_price = isset($params['base_price']) ? floatval($params['base_price']) : null;
 
-        update_post_meta($post_id, '_regular_price', $new_price);
-        update_post_meta($post_id, '_price', $new_price);
+        $this->update_woocommerce_product_price($post_id, $new_price);
         update_post_meta($post_id, '_price_system_last_sync', current_time('mysql'));
 
         // Record sent price into charting_price table / plugin for chart history
         $this->record_charting_price($post_id, $new_price, $base_price, 0, time());
-
-        if (function_exists('wc_delete_product_transients')) {
-            wc_delete_product_transients($post_id);
-        }
 
         return rest_ensure_response(array(
             'success'   => true,
@@ -510,11 +669,8 @@ class PriceSystemSyncPlugin {
                     update_post_meta($post_id, '_price_system_last_sync', current_time('mysql'));
 
                     if ($price > 0) {
-                        update_post_meta($post_id, '_regular_price', $price);
-                        update_post_meta($post_id, '_price', $price);
-                    }
-
-                    if (function_exists('wc_delete_product_transients')) {
+                        $this->update_woocommerce_product_price($post_id, $price);
+                    } elseif (function_exists('wc_delete_product_transients')) {
                         wc_delete_product_transients($post_id);
                     }
 
@@ -896,7 +1052,8 @@ class PriceSystemSyncPlugin {
     }
 
     /**
-     * Record sent price into charting_price table / plugin so it appears in price history charts
+     * Record sent price into charting_price table / plugin so it appears in price history charts.
+     * Protected with \Throwable catch (PHP 8+) so plugin class/hook mismatches never crash bulk updates.
      */
     public function record_charting_price($post_id, $price, $base_price = null, $price_table_id = 0, $timestamp = null) {
         global $wpdb;
@@ -905,166 +1062,173 @@ class PriceSystemSyncPlugin {
             return false;
         }
 
-        $timestamp = !empty($timestamp) ? intval($timestamp) : time();
-        $mysql_now = date('Y-m-d H:i:s', $timestamp);
-        $date_only = date('Y-m-d', $timestamp);
-        $time_only = date('H:i:s', $timestamp);
+        try {
+            $timestamp = !empty($timestamp) ? intval($timestamp) : time();
+            $mysql_now = date('Y-m-d H:i:s', $timestamp);
+            $time_only = date('H:i:s', $timestamp);
 
-        // Fallback for base price (price without tax)
-        if ($base_price === null || $base_price <= 0) {
-            $base_price = round($price / 1.1);
-        }
+            // Fallback for base price (price without tax)
+            if ($base_price === null || $base_price <= 0) {
+                $base_price = round($price / 1.1);
+            }
 
-        // 1. Check and insert into charting_price database table(s)
-        $candidate_tables = array(
-            $wpdb->prefix . 'charting_price',
-            'charting_price',
-            $wpdb->prefix . 'charting_prices',
-            'charting_prices',
-            $wpdb->prefix . 'price_chart',
-            'price_chart'
-        );
+            // 1. Check and insert into charting_price database table(s)
+            $candidate_tables = array(
+                $wpdb->prefix . 'charting_price',
+                'charting_price',
+                $wpdb->prefix . 'charting_prices',
+                'charting_prices',
+                $wpdb->prefix . 'price_chart',
+                'price_chart'
+            );
 
-        $inserted = false;
+            $inserted = false;
 
-        foreach ($candidate_tables as $tbl) {
-            $tbl_escaped = esc_sql($tbl);
-            $check = $wpdb->get_var("SHOW TABLES LIKE '{$tbl_escaped}'");
-            if ($check === $tbl) {
-                // Table exists! Read columns to adapt to its exact schema
-                $cols = $wpdb->get_col("DESC `{$tbl_escaped}`");
-                if (!empty($cols)) {
-                    $data = array();
-                    $format = array();
+            foreach ($candidate_tables as $tbl) {
+                $tbl_escaped = esc_sql($tbl);
+                $check = $wpdb->get_var("SHOW TABLES LIKE '{$tbl_escaped}'");
+                if ($check === $tbl) {
+                    $cols = $wpdb->get_col("DESC `{$tbl_escaped}`");
+                    if (!empty($cols)) {
+                        $data = array();
+                        $format = array();
 
-                    // Product ID mapping
-                    if (in_array('product_id', $cols)) {
-                        $data['product_id'] = $post_id;
-                        $format[] = '%d';
-                    } elseif (in_array('post_id', $cols)) {
-                        $data['post_id'] = $post_id;
-                        $format[] = '%d';
-                    }
+                        if (in_array('product_id', $cols)) {
+                            $data['product_id'] = $post_id;
+                            $format[] = '%d';
+                        } elseif (in_array('post_id', $cols)) {
+                            $data['post_id'] = $post_id;
+                            $format[] = '%d';
+                        } elseif (in_array('prod_id', $cols)) {
+                            $data['prod_id'] = $post_id;
+                            $format[] = '%d';
+                        }
 
-                    // Price (sent price / price with tax)
-                    if (in_array('price', $cols)) {
-                        $data['price'] = $price;
-                        $format[] = '%f';
-                    } elseif (in_array('current_price', $cols)) {
-                        $data['current_price'] = $price;
-                        $format[] = '%f';
-                    }
+                        if (in_array('price', $cols)) {
+                            $data['price'] = $price;
+                            $format[] = '%f';
+                        } elseif (in_array('current_price', $cols)) {
+                            $data['current_price'] = $price;
+                            $format[] = '%f';
+                        }
 
-                    // Price without tax or base price
-                    if (in_array('price_no_tax', $cols)) {
-                        $data['price_no_tax'] = $base_price;
-                        $format[] = '%f';
-                    }
-                    if (in_array('base_price', $cols)) {
-                        $data['base_price'] = $base_price;
-                        $format[] = '%f';
-                    }
-                    if (in_array('tax_price', $cols)) {
-                        $data['tax_price'] = $price;
-                        $format[] = '%f';
-                    }
-                    if (in_array('price_with_tax', $cols)) {
-                        $data['price_with_tax'] = $price;
-                        $format[] = '%f';
-                    }
+                        if (in_array('price_no_tax', $cols)) {
+                            $data['price_no_tax'] = $base_price;
+                            $format[] = '%f';
+                        }
+                        if (in_array('base_price', $cols)) {
+                            $data['base_price'] = $base_price;
+                            $format[] = '%f';
+                        }
+                        if (in_array('tax_price', $cols)) {
+                            $data['tax_price'] = $price;
+                            $format[] = '%f';
+                        }
+                        if (in_array('price_with_tax', $cols)) {
+                            $data['price_with_tax'] = $price;
+                            $format[] = '%f';
+                        }
 
-                    // Dates and Timestamps
-                    if (in_array('created_at', $cols)) {
-                        $data['created_at'] = $mysql_now;
-                        $format[] = '%s';
-                    }
-                    if (in_array('date', $cols)) {
-                        $data['date'] = $mysql_now;
-                        $format[] = '%s';
-                    }
-                    if (in_array('updated_at', $cols)) {
-                        $data['updated_at'] = $mysql_now;
-                        $format[] = '%s';
-                    }
-                    if (in_array('date_time', $cols)) {
-                        $data['date_time'] = $mysql_now;
-                        $format[] = '%s';
-                    }
-                    if (in_array('time', $cols)) {
-                        $data['time'] = $time_only;
-                        $format[] = '%s';
-                    }
-                    if (in_array('timestamp', $cols)) {
-                        $data['timestamp'] = $timestamp;
-                        $format[] = '%d';
-                    }
+                        if (in_array('created_at', $cols)) {
+                            $data['created_at'] = $mysql_now;
+                            $format[] = '%s';
+                        }
+                        if (in_array('date', $cols)) {
+                            $data['date'] = $mysql_now;
+                            $format[] = '%s';
+                        }
+                        if (in_array('updated_at', $cols)) {
+                            $data['updated_at'] = $mysql_now;
+                            $format[] = '%s';
+                        }
+                        if (in_array('date_time', $cols)) {
+                            $data['date_time'] = $mysql_now;
+                            $format[] = '%s';
+                        }
+                        if (in_array('time', $cols)) {
+                            $data['time'] = $time_only;
+                            $format[] = '%s';
+                        }
+                        if (in_array('timestamp', $cols)) {
+                            $data['timestamp'] = $timestamp;
+                            $format[] = '%d';
+                        }
 
-                    // Price Table ID
-                    if (in_array('price_table_id', $cols) && $price_table_id > 0) {
-                        $data['price_table_id'] = $price_table_id;
-                        $format[] = '%d';
-                    } elseif (in_array('table_id', $cols) && $price_table_id > 0) {
-                        $data['table_id'] = $price_table_id;
-                        $format[] = '%d';
-                    }
+                        if (in_array('price_table_id', $cols) && $price_table_id > 0) {
+                            $data['price_table_id'] = $price_table_id;
+                            $format[] = '%d';
+                        } elseif (in_array('table_id', $cols) && $price_table_id > 0) {
+                            $data['table_id'] = $price_table_id;
+                            $format[] = '%d';
+                        }
 
-                    // Jalali / Persian date
-                    if (in_array('jdate', $cols) && function_exists('jdate')) {
-                        $data['jdate'] = jdate('Y-m-d H:i:s', $timestamp);
-                        $format[] = '%s';
-                    }
+                        if (in_array('jdate', $cols) && function_exists('jdate')) {
+                            $data['jdate'] = jdate('Y-m-d H:i:s', $timestamp);
+                            $format[] = '%s';
+                        }
 
-                    if (!empty($data)) {
-                        $wpdb->insert($tbl, $data, $format);
-                        $inserted = true;
+                        if (!empty($data)) {
+                            $res_ins = $wpdb->insert($tbl, $data, $format);
+                            if ($res_ins !== false) {
+                                $inserted = true;
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        // 2. If Charting_price_Admin or Charting_price PHP class exists, invoke its handler
-        if (class_exists('Charting_price_Admin')) {
-            try {
-                $admin = new Charting_price_Admin();
-                $methods = array('record_price', 'save_price', 'add_price', 'insert_price', 'update_price', 'save_product_price');
-                foreach ($methods as $m) {
-                    if (method_exists($admin, $m)) {
-                        @call_user_func(array($admin, $m), $post_id, $price);
-                        break;
+            // 2. Only attempt Charting_price plugin class invocation if DB table insert didn't already handle it,
+            // and inspect constructor parameter count via ReflectionClass so PHP 8 ArgumentCountError cannot occur.
+            if (!$inserted && class_exists('Charting_price_Admin')) {
+                try {
+                    $ref = new \ReflectionClass('Charting_price_Admin');
+                    $ctor = $ref->getConstructor();
+                    $req_params = $ctor ? $ctor->getNumberOfRequiredParameters() : 0;
+                    $admin = null;
+                    if ($req_params === 0) {
+                        $admin = $ref->newInstance();
+                    } elseif ($req_params === 2) {
+                        $admin = $ref->newInstance('charting-price', '1.0.0');
                     }
-                }
-            } catch (Exception $e) {}
-        }
-        if (class_exists('Charting_price')) {
-            try {
-                $methods = array('record_price', 'save_price', 'add_price', 'insert_price', 'update_price');
-                foreach ($methods as $m) {
-                    if (method_exists('Charting_price', $m)) {
-                        @call_user_func(array('Charting_price', $m), $post_id, $price);
-                        break;
+                    if ($admin) {
+                        $methods = array('record_price', 'save_price', 'add_price', 'insert_price', 'update_price', 'save_product_price');
+                        foreach ($methods as $m) {
+                            if (method_exists($admin, $m)) {
+                                @call_user_func(array($admin, $m), $post_id, $price);
+                                break;
+                            }
+                        }
                     }
+                } catch (\Throwable $e) {
+                    // Safely ignored
                 }
-            } catch (Exception $e) {}
-        }
+            }
 
-        // 3. Post meta tracking for charting_price
-        $chart_meta = get_post_meta($post_id, 'charting_price', true);
-        if (is_array($chart_meta)) {
-            $chart_meta[] = array(
-                'price'      => $price,
-                'base_price' => $base_price,
-                'date'       => $mysql_now,
-                'timestamp'  => $timestamp
-            );
-            update_post_meta($post_id, 'charting_price', $chart_meta);
-        }
-        update_post_meta($post_id, '_last_charting_price', $price);
-        update_post_meta($post_id, '_last_charting_price_time', $timestamp);
+            // 3. Post meta tracking for charting_price
+            $chart_meta = get_post_meta($post_id, 'charting_price', true);
+            if (is_array($chart_meta)) {
+                $chart_meta[] = array(
+                    'price'      => $price,
+                    'base_price' => $base_price,
+                    'date'       => $mysql_now,
+                    'timestamp'  => $timestamp
+                );
+                update_post_meta($post_id, 'charting_price', $chart_meta);
+            }
+            update_post_meta($post_id, '_last_charting_price', $price);
+            update_post_meta($post_id, '_last_charting_price_time', $timestamp);
 
-        // 4. Fire action hooks so any listeners on the site trigger
-        do_action('charting_price_after_insert', $post_id, $price, $price_table_id);
-        do_action('charting_price_record', $post_id, $price);
-        do_action('woocommerce_update_product', $post_id);
+            // 4. Fire action hooks safely
+            try {
+                do_action('charting_price_after_insert', $post_id, $price, $price_table_id);
+                do_action('charting_price_record', $post_id, $price);
+                do_action('woocommerce_update_product', $post_id);
+            } catch (\Throwable $e) {
+                // Non-fatal hook error
+            }
+        } catch (\Throwable $e) {
+            return false;
+        }
 
         return true;
     }

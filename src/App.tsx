@@ -1130,6 +1130,7 @@ export default function App() {
                 setTesterModal({ isOpen: true, sourceId, url, xpath, type, onApply })
               }
               onRetryPublish={handleRetryPublish}
+              onRefresh={loadAllData}
             />
           ) : (
             <>
