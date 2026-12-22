@@ -34,7 +34,14 @@ import {
   getTableSourcePageActionsInfo
 } from '../scraper/pageActions';
 import { tableConfigService } from '../engine/tableConfigService';
-import { DashboardData, Site, PageAction } from '../../src/types';
+import {
+  proxyManager,
+  parseProxyEntry,
+  validatePublicUrl,
+  fetchHtmlViaProxy,
+  maskProxyUrl
+} from '../scraper/proxyManager';
+import { DashboardData, Site, PageAction, ProxyMode } from '../../src/types';
 
 export const apiRouter = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -1089,9 +1096,52 @@ apiRouter.delete('/price-tables/:id', (req: Request, res: Response) => {
 // Manual Run of Entire Table (Requirement #30, #50)
 apiRouter.post('/price-tables/:id/run', async (req: Request, res: Response) => {
   const id = parseInt(req.params.id, 10);
+  const forceAll = req.body?.force === true || req.query?.force === 'true';
+  const forceDate = forceAll || req.body?.forceDate === true || req.query?.forceDate === 'true';
+  const bypassPriceGuard = forceAll || req.body?.bypassPriceGuard === true || req.query?.bypassPriceGuard === 'true';
   try {
-    const run = await executePriceTable(id, { triggerType: 'MANUAL_TABLE' });
-    res.json({ success: true, run });
+    const run = await executePriceTable(id, {
+      triggerType: 'MANUAL_TABLE',
+      forceDate,
+      bypassPriceGuard
+    });
+    const d = run.details || {};
+    const wpStatus = d.wordpress_status || 'SKIPPED';
+    const wpUpdated = d.wordpress_updated ?? 0;
+    const wpFailed = d.wordpress_failed ?? 0;
+    const extracted = d.newly_extracted_count ?? run.products_extracted ?? 0;
+
+    let message = '';
+    if (forceDate || bypassPriceGuard) {
+      if (wpStatus === 'SUCCESS') {
+        message = `دریافت و اعمال بدون شرط با موفقیت انجام شد (${extracted} قیمت استخراج و ${wpUpdated} محصول در سایت مقصد اعمال شد).`;
+      } else if (wpStatus === 'FAILED') {
+        message = `قیمت‌ها استخراج شدند (${extracted} کالا) اما ارسال به سایت مقصد ناموفق بود: ${d.wordpress_message || 'خطای ارتباط با وردپرس'}`;
+      } else {
+        message = `دریافت بدون شرط انجام شد (${extracted} کالا استخراج شد، ارسالی به سایت مقصد انجام نشد).`;
+      }
+    } else if (wpStatus === 'SUCCESS') {
+      message = `اجرای جدول با موفقیت انجام شد (${extracted} قیمت استخراج و ${wpUpdated} محصول در سایت مقصد اعمال شد).`;
+    } else if (extracted === 0) {
+      message = 'جدول بررسی شد اما قیمت جدیدی (بروز امروز) استخراج نشد؛ سایت مقصد تغییر نکرد.';
+    } else {
+      message = `اجرای جدول با موفقیت به پایان رسید (${extracted} قیمت استخراج شد).`;
+    }
+
+    res.json({
+      success: run.status !== 'FAILED',
+      forced: forceDate || bypassPriceGuard,
+      force_date: forceDate,
+      bypass_price_guard: bypassPriceGuard,
+      products_extracted: extracted,
+      wordpress_status: wpStatus,
+      wordpress_updated: wpUpdated,
+      wordpress_failed: wpFailed,
+      wordpress_message: d.wordpress_message,
+      published: Boolean(d.published),
+      message,
+      run
+    });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -1359,14 +1409,18 @@ apiRouter.get('/sites', (req: Request, res: Response) => {
 
 apiRouter.post('/sites', (req: Request, res: Response) => {
   const schema = db.getSchema();
-  const { name, base_url, scrape_method, browser, timeout, wait_after_load, active } = req.body;
+  const { name, base_url, scrape_method, proxy_mode, browser, timeout, wait_after_load, active } = req.body;
   if (!name || !base_url) return res.status(400).json({ error: 'نام و آدرس پایه سایت الزامی است.' });
+
+  const normalizedProxyMode: ProxyMode =
+    proxy_mode === 'ALWAYS' || proxy_mode === 'NEVER' ? proxy_mode : 'INHERIT';
 
   const newSite = {
     id: db.getNextId('sites'),
     name: name.trim(),
     base_url: base_url.trim(),
     scrape_method: (scrape_method === 'PLAYWRIGHT' ? 'PLAYWRIGHT' : 'FETCH') as any,
+    proxy_mode: normalizedProxyMode,
     browser: (browser || 'Chromium') as any,
     timeout: parseInt(timeout, 10) || 30,
     wait_after_load: parseInt(wait_after_load, 10) || 1000,
@@ -1390,6 +1444,12 @@ apiRouter.put('/sites/:id', (req: Request, res: Response) => {
   if (req.body.name !== undefined) site.name = req.body.name.trim();
   if (req.body.base_url !== undefined) site.base_url = req.body.base_url.trim();
   if (req.body.scrape_method !== undefined) site.scrape_method = req.body.scrape_method === 'PLAYWRIGHT' ? 'PLAYWRIGHT' : 'FETCH';
+  if (req.body.proxy_mode !== undefined) {
+    site.proxy_mode =
+      req.body.proxy_mode === 'ALWAYS' || req.body.proxy_mode === 'NEVER'
+        ? req.body.proxy_mode
+        : 'INHERIT';
+  }
   if (req.body.browser !== undefined) site.browser = req.body.browser || 'Chromium';
   if (req.body.timeout !== undefined) site.timeout = parseInt(req.body.timeout, 10);
   if (req.body.wait_after_load !== undefined) site.wait_after_load = parseInt(req.body.wait_after_load, 10);
@@ -1590,7 +1650,7 @@ apiRouter.post('/table-sources', (req: Request, res: Response) => {
     site_id: sId,
     source_page_id: spId,
     update_time_xpath: update_time_xpath ? String(update_time_xpath).trim() : '',
-    recheck_enabled: recheck_enabled !== undefined ? Boolean(recheck_enabled) : true,
+    recheck_enabled: recheck_enabled !== undefined ? Boolean(recheck_enabled) : false,
     active: active !== undefined ? Boolean(active) : true,
     max_attempts_override: max_attempts_override !== undefined && max_attempts_override !== '' && max_attempts_override !== null
       ? parseInt(String(max_attempts_override), 10)
@@ -1785,7 +1845,12 @@ apiRouter.delete('/table-sources/:id', (req: Request, res: Response) => {
 // Manual Run of Single Source (Requirement #30, #50)
 apiRouter.post('/table-sources/:id/run', async (req: Request, res: Response) => {
   const id = parseInt(req.params.id, 10);
-  const forceDate = req.body?.forceDate === true || req.query?.forceDate === 'true';
+  const forceAll = req.body?.force === true || req.query?.force === 'true';
+  const forceDate = forceAll || req.body?.forceDate === true || req.query?.forceDate === 'true';
+  const bypassPriceGuard =
+    req.body?.bypassPriceGuard !== undefined
+      ? req.body.bypassPriceGuard === true
+      : forceAll || forceDate;
   const schema = db.getSchema();
   const source = schema.table_sources.find((s) => s.id === id);
   if (!source) return res.status(404).json({ error: 'منبع یافت نشد.' });
@@ -1794,7 +1859,8 @@ apiRouter.post('/table-sources/:id/run', async (req: Request, res: Response) => 
     const run = await executePriceTable(source.price_table_id, {
       triggerType: 'MANUAL_SOURCE',
       specificSourceId: id,
-      forceDate
+      forceDate,
+      bypassPriceGuard
     });
 
     const todayStr = new Date().toISOString().split('T')[0];
@@ -1891,13 +1957,26 @@ apiRouter.post('/table-sources/:id/run', async (req: Request, res: Response) => 
     const isSuccess = successCount > 0;
     const isPartial = successCount > 0 && failCount > 0;
 
+    const runDetails = run.details || {};
+    const wpStatus = runDetails.wordpress_status || 'SKIPPED';
+    const wpUpdated = runDetails.wordpress_updated ?? 0;
+    const wpFailed = runDetails.wordpress_failed ?? 0;
+
     let summaryMessage = '';
     if (isStaleTableDate) {
       summaryMessage = `تاریخ منبع (${dailySource?.raw_update_text || 'قدیمی یا نامشخص'}) هنوز مربوط به امروز نیست؛ استخراج و ثبت قیمت‌ها متوقف شد.`;
     } else if (forceDate && isSuccess) {
-      summaryMessage = `استخراج و ثبت اجباری با موفقیت انجام شد (${successCount} کالا ثبت شد و شرط تاریخ نادیده گرفته شد).`;
+      if (wpStatus === 'SUCCESS') {
+        summaryMessage = `دریافت و اعمال بدون شرط انجام شد (${successCount} کالا استخراج و ${wpUpdated} محصول در سایت مقصد اعمال شد).`;
+      } else if (wpStatus === 'FAILED') {
+        summaryMessage = `استخراج بدون شرط انجام شد (${successCount} کالا)، اما ارسال به سایت مقصد ناموفق بود: ${runDetails.wordpress_message || 'خطای وردپرس'}`;
+      } else {
+        summaryMessage = `استخراج و ثبت اجباری با موفقیت انجام شد (${successCount} کالا ثبت شد و شرط تاریخ نادیده گرفته شد).`;
+      }
     } else if (successCount === relevantSelectors.length && relevantSelectors.length > 0) {
-      summaryMessage = `استخراج با موفقیت انجام شد (${successCount} کالا استخراج شد).`;
+      summaryMessage = wpStatus === 'SUCCESS'
+        ? `استخراج با موفقیت انجام شد (${successCount} کالا استخراج و ${wpUpdated} محصول در سایت مقصد اعمال شد).`
+        : `استخراج با موفقیت انجام شد (${successCount} کالا استخراج شد).`;
     } else if (isPartial) {
       summaryMessage = `استخراج تا حدی موفق بود (${successCount} کالا استخراج شد، ${failCount} کالا استخراج نشد).`;
     } else if (relevantSelectors.length === 0) {
@@ -1911,10 +1990,16 @@ apiRouter.post('/table-sources/:id/run', async (req: Request, res: Response) => 
       source_status: dailySource?.status || (isSuccess ? 'UPDATED' : 'FAILED'),
       fresh: dailySource?.fresh || false,
       forced: forceDate,
+      bypass_price_guard: bypassPriceGuard,
       stale_date_skipped: isStaleTableDate,
       products_extracted: successCount,
       products_failed: failCount,
       product_results: productResults,
+      wordpress_status: wpStatus,
+      wordpress_updated: wpUpdated,
+      wordpress_failed: wpFailed,
+      wordpress_message: runDetails.wordpress_message,
+      published: Boolean(runDetails.published),
       last_error: isSuccess || isStaleTableDate ? undefined : summaryMessage,
       message: summaryMessage,
       last_update_text: dailySource?.raw_update_text,
@@ -2788,9 +2873,125 @@ apiRouter.post('/settings', (req: Request, res: Response) => {
       ...(req.body.admin_password ? { admin_password: req.body.admin_password } : {})
     });
   }
+  proxyManager.syncManualProxiesFromSettings();
   db.logConfigChange('settings', 1, 'update', null, 'Global Settings Updated');
   db.save();
   res.json(schema.global_settings);
+});
+
+// ==========================================
+// 13B. PROXY POOL & ROTATION API
+// ==========================================
+apiRouter.get('/proxies/status', (_req: Request, res: Response) => {
+  res.json(proxyManager.getStatusSummary());
+});
+
+apiRouter.post('/proxies/refresh', async (req: Request, res: Response) => {
+  try {
+    const schema = db.getSchema();
+    // Allow previewing unsaved provider/custom list changes from Settings UI before saving
+    if (Array.isArray(req.body?.proxy_providers)) {
+      schema.global_settings.proxy_providers = req.body.proxy_providers.map(String);
+    }
+    if (typeof req.body?.proxy_custom_list === 'string') {
+      schema.global_settings.proxy_custom_list = req.body.proxy_custom_list;
+    }
+    if (typeof req.body?.proxy_custom_feed_urls === 'string') {
+      schema.global_settings.proxy_custom_feed_urls = req.body.proxy_custom_feed_urls;
+    }
+    if (typeof req.body?.proxy_auto_fetch_enabled === 'boolean') {
+      schema.global_settings.proxy_auto_fetch_enabled = req.body.proxy_auto_fetch_enabled;
+    }
+    if (typeof req.body?.proxy_verify_before_use === 'boolean') {
+      schema.global_settings.proxy_verify_before_use = req.body.proxy_verify_before_use;
+    }
+
+    const result = await proxyManager.refreshFreeProxies({
+      force: true,
+      verify: req.body?.verify !== false
+    });
+    res.json({
+      ...result,
+      status: proxyManager.getStatusSummary()
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: err?.message || 'خطا در دریافت لیست پروکسی‌ها'
+    });
+  }
+});
+
+apiRouter.post('/proxies/test', async (req: Request, res: Response) => {
+  try {
+    const targetUrlRaw = String(req.body?.url || 'https://api.ipify.org?format=json').trim();
+    const validatedUrl = validatePublicUrl(targetUrlRaw).toString();
+    const specificProxyRaw = req.body?.proxy ? String(req.body.proxy).trim() : '';
+
+    let candidates = [];
+    if (specificProxyRaw) {
+      const parsed = parseProxyEntry(specificProxyRaw, 'manual');
+      if (!parsed) {
+        return res.status(400).json({
+          success: false,
+          error: 'فرمت پروکسی نامعتبر است یا آدرس داخلی مجاز نیست (مثال صحیح: http://1.2.3.4:8080 یا socks5://1.2.3.4:1080).'
+        });
+      }
+      candidates = [parsed];
+    } else {
+      const cfg = proxyManager.getProxySettings();
+      candidates = await proxyManager.acquireProxiesForAttempt(Math.min(cfg.maxRetries, 5), {
+        allowSocks4: false
+      });
+    }
+
+    if (candidates.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'هیچ پروکسی در استخر وجود ندارد. ابتدا دکمه «دریافت و تست پروکسی‌های رایگان» را بزنید یا پروکسی دستی وارد کنید.'
+      });
+    }
+
+    const errors: string[] = [];
+    for (const proxy of candidates) {
+      const masked = maskProxyUrl(proxy);
+      const start = Date.now();
+      try {
+        const response = await fetchHtmlViaProxy(validatedUrl, 15000, proxy);
+        const latencyMs = Date.now() - start;
+        if (response.status >= 200 && response.status < 400) {
+          proxyManager.markProxySuccess(proxy, latencyMs);
+          const titleMatch = response.text.match(/<title[^>]*>([^<]{1,120})<\/title>/i);
+          return res.json({
+            success: true,
+            proxy_used: masked,
+            status_code: response.status,
+            latency_ms: latencyMs,
+            bytes: response.text.length,
+            title: titleMatch ? titleMatch[1].trim() : response.text.slice(0, 120).replace(/\s+/g, ' '),
+            message: `اتصال موفق از طریق ${masked} (وضعیت HTTP ${response.status} در ${latencyMs}ms)`
+          });
+        }
+        proxyManager.markProxyFailed(proxy);
+        errors.push(`${masked}: HTTP ${response.status}`);
+      } catch (err: any) {
+        proxyManager.markProxyFailed(proxy);
+        errors.push(`${masked}: ${err?.name === 'AbortError' ? 'Timeout' : err?.message || 'خطا'}`);
+      }
+    }
+
+    return res.json({
+      success: false,
+      tried_count: candidates.length,
+      errors,
+      message: `تست با ${candidates.length} پروکسی ناموفق بود: ${errors.slice(0, 3).join(' | ')}`
+    });
+  } catch (err: any) {
+    res.status(400).json({
+      success: false,
+      error: err?.message || 'خطا در تست پروکسی'
+    });
+  }
 });
 
 // ==========================================

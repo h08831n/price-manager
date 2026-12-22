@@ -562,7 +562,7 @@ export class TableConfigService {
             site_id: matchedSite.id,
             source_page_id: matchedPage.id,
             update_time_xpath: src.update_time_xpath ? String(src.update_time_xpath).trim() : null,
-            recheck_enabled: src.recheck_enabled !== undefined ? Boolean(src.recheck_enabled) : true,
+            recheck_enabled: src.recheck_enabled !== undefined ? Boolean(src.recheck_enabled) : false,
             active: src.active !== undefined ? Boolean(src.active) : true,
             max_attempts_override: src.max_attempts_override ?? null,
             retry_interval_override: src.retry_interval_override ?? null,

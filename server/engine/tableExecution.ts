@@ -77,6 +77,7 @@ export interface ExecuteTableOptions {
   attemptNumber?: number;
   specificSourceId?: number; // If manual single source run
   forceDate?: boolean; // Force extraction and recording even if source date is stale/not fresh
+  bypassPriceGuard?: boolean; // Bypass Price Guard threshold blocking on explicit forced runs
 }
 
 export async function executePriceTable(
@@ -162,9 +163,9 @@ export async function executePriceTable(
       );
 
       if (!dailySource) return true; // Never checked today
-      if (dailySource.status === 'DONE' || dailySource.status === 'UPDATED') {
-        // Recheck rule: Check again only if recheck_enabled is true
-        return source.recheck_enabled;
+      if (dailySource.status === 'DONE' || dailySource.status === 'UPDATED' || dailySource.fresh) {
+        // Already updated today: do not re-scrape on scheduled/recheck runs
+        return false;
       }
 
       // If pending or failed, check again if under max attempts
@@ -182,6 +183,10 @@ export async function executePriceTable(
     // Shared Page Optimization (Requirement #10 & #54): Group by source_page_id or URL
     const pageCache = new Map<any, string>();
     const scrapeResults = [];
+    let newlyExtractedRecordsCount = 0;
+    let updatedSourcesInThisRun = 0;
+    const isForced = Boolean(options.forceDate || options.bypassPriceGuard);
+    const isManualRun = options.triggerType === 'MANUAL_TABLE' || options.triggerType === 'MANUAL_SOURCE';
 
     for (const source of sourcesToCheck) {
       let preloadedHtml: string | undefined = undefined;
@@ -297,11 +302,13 @@ export async function executePriceTable(
         dailySource.fresh = true;
         dailySource.last_error = undefined;
         dailySource.last_price_fetch_at = new Date().toISOString();
+        updatedSourcesInThisRun++;
       }
 
       // Save price records
       for (const prodRes of res.products) {
         if (prodRes.valid && prodRes.parsed_price > 0) {
+          newlyExtractedRecordsCount++;
           schema.price_records.push({
             id: db.getNextId('price_records'),
             product_id: prodRes.product_id,
@@ -381,11 +388,22 @@ export async function executePriceTable(
     // Count distinct sources that contributed valid prices
     const updatedSourcesCount = new Set(allValidTodayObservations.map((o) => o.table_source_id)).size;
 
-    if (updatedSourcesCount > 0) {
+    let didPublishToWordPress = false;
+    let wpStatus: string = 'SKIPPED';
+    let wpUpdatedCount = 0;
+    let wpFailedCount = 0;
+    let wpMessage: string | undefined;
+    let blockedCount = 0;
+    let hasPriceChanges = false;
+
+    const shouldRecalculateAndPublish =
+      updatedSourcesCount > 0 && (isForced || newlyExtractedRecordsCount > 0);
+
+    if (shouldRecalculateAndPublish) {
       db.log(
         'INFO',
-        `تعداد ${updatedSourcesCount} منبع معتبر برای محاسبه کمترین قیمت یافت شد. محاسبه کمترین قیمت و اعمال تعدیل (Offset)...`,
-        { updatedSourcesCount },
+        `تعداد ${updatedSourcesCount} منبع معتبر برای محاسبه کمترین قیمت یافت شد (${newlyExtractedRecordsCount} رکورد تازه استخراج شد). محاسبه کمترین قیمت و اعمال تعدیل (Offset)...`,
+        { updatedSourcesCount, newlyExtractedRecordsCount, isForced, bypassPriceGuard: Boolean(options.bypassPriceGuard) },
         { run_id: runId, price_table_id: priceTableId }
       );
 
@@ -411,7 +429,6 @@ export async function executePriceTable(
       };
 
       const wpProductsPayload: WordPressProductPayload[] = [];
-      let blockedCount = 0;
 
       for (const prod of tableProducts) {
         const minData = minPricesMap.get(prod.id);
@@ -426,6 +443,7 @@ export async function executePriceTable(
 
         const calculatedPrice = Math.max(0, rawMinPrice + effectiveAdjustment);
         const previousPrice = prod.current_price || prod.previous_price || 0;
+        const previousVatPrice = prod.price_with_vat || 0;
 
         // VAT Calculation: Value-added tax rate (default 10% or table-specific vat_percent)
         const vatPercent =
@@ -434,8 +452,10 @@ export async function executePriceTable(
             : (schema.global_settings?.default_vat_percent ?? 10);
         const priceWithVat = calculatePriceWithVat(calculatedPrice, vatPercent);
 
-        // Price Guard check
-        const guardResult = checkPriceGuard(previousPrice, calculatedPrice, priceTable.price_guard_percent);
+        // Price Guard check (skipped when bypassPriceGuard is explicitly requested)
+        const guardResult = options.bypassPriceGuard
+          ? { blocked: false, reason: 'نادیده گرفته شده به درخواست اجرای اجباری کاربر', changePercent: 0 }
+          : checkPriceGuard(previousPrice, calculatedPrice, priceTable.price_guard_percent);
 
         const revisionItem = {
           id: db.getNextId('table_revision_items'),
@@ -493,6 +513,10 @@ export async function executePriceTable(
             { run_id: runId, price_table_id: priceTableId, product_id: prod.id }
           );
         } else {
+          if (previousPrice !== calculatedPrice || previousVatPrice !== priceWithVat) {
+            hasPriceChanges = true;
+          }
+
           // Update local product prices with lowest raw price + applied offset
           const targetProd = schema.products.find((p) => p.id === prod.id);
           if (targetProd) {
@@ -537,16 +561,26 @@ export async function executePriceTable(
 
       schema.table_revisions.unshift(revision);
 
-      // 6. Send to WordPress Bulk API (Requirement #22, #28, #57, #84)
-      if (wpProductsPayload.length > 0) {
+      // 6. Send to WordPress Bulk API only when there is genuinely new data or an explicit manual/forced push
+      const shouldPushToWordPress =
+        wpProductsPayload.length > 0 && (isForced || isManualRun || newlyExtractedRecordsCount > 0);
+
+      if (shouldPushToWordPress) {
         try {
           const wpResponse = await publishTableToWordPress(priceTableId, wpProductsPayload);
           revision.wordpress_status = wpResponse.success ? 'SUCCESS' : 'FAILED';
           revision.wordpress_response = wpResponse;
           revision.published_at = new Date().toISOString();
+          didPublishToWordPress = wpResponse.success;
+          wpStatus = revision.wordpress_status;
+          wpUpdatedCount = wpResponse.updated ?? 0;
+          wpFailedCount = wpResponse.failed ?? 0;
+          wpMessage = wpResponse.message;
         } catch (wpErr: any) {
           revision.wordpress_status = 'FAILED';
           revision.wordpress_response = { error: wpErr.message };
+          wpStatus = 'FAILED';
+          wpMessage = wpErr.message;
 
           createErrorRecord({
             run_id: runId,
@@ -558,11 +592,21 @@ export async function executePriceTable(
         }
       } else {
         revision.wordpress_status = 'SKIPPED';
-        // User Requirement: Still update destination table last_update_time so destination reflects latest check
-        await updateWordPressTableTime(priceTableId);
+        wpStatus = 'SKIPPED';
+        if (isForced && newlyExtractedRecordsCount > 0 && wpProductsPayload.length === 0) {
+          await updateWordPressTableTime(priceTableId);
+        }
       }
 
-      runRecord.products_extracted = minPricesMap.size;
+      runRecord.products_extracted = newlyExtractedRecordsCount > 0 ? newlyExtractedRecordsCount : minPricesMap.size;
+    } else if (updatedSourcesCount > 0 && newlyExtractedRecordsCount === 0) {
+      db.log(
+        'INFO',
+        `در این دور قیمت جدیدی از منابع جدول «${priceTable.name}» استخراج نشد؛ ارسال به وردپرس و بروزرسانی تاریخ (last_update_time) انجام نشد.`,
+        { updatedSourcesCount, sourcesChecked: sourcesToCheck.length },
+        { run_id: runId, price_table_id: priceTableId }
+      );
+      wpStatus = 'SKIPPED';
     } else {
       db.log(
         'WARNING',
@@ -570,7 +614,62 @@ export async function executePriceTable(
         {},
         { run_id: runId, price_table_id: priceTableId }
       );
+      wpStatus = 'SKIPPED';
     }
+
+    // Update daily_table_runs status when all active sources are updated today
+    let dailyTable = schema.daily_table_runs.find(
+      (d) => d.price_table_id === priceTableId && d.run_date === todayStr
+    );
+    if (!dailyTable && allTableActiveSources.length > 0 && !isForced) {
+      // Only create if missing during scheduled or successful manual table run
+      dailyTable = {
+        id: db.getNextId('daily_table_runs'),
+        price_table_id: priceTableId,
+        run_date: todayStr,
+        status: 'PENDING',
+        attempt_count: options.attemptNumber || 1,
+        last_attempt_at: new Date().toISOString()
+      };
+      schema.daily_table_runs.push(dailyTable);
+    }
+
+    if (dailyTable && allTableActiveSources.length > 0) {
+      const allSourcesUpdatedToday = allTableActiveSources.every((src) => {
+        const ds = schema.daily_source_runs.find(
+          (d) => d.price_table_id === priceTableId && d.table_source_id === src.id && d.run_date === todayStr
+        );
+        return Boolean(ds && (ds.status === 'UPDATED' || ds.status === 'DONE' || ds.fresh));
+      });
+      if (allSourcesUpdatedToday) {
+        dailyTable.status = 'COMPLETED';
+        dailyTable.completed_at = new Date().toISOString();
+      } else if (!isManualRun && dailyTable.attempt_count >= priceTable.max_attempts) {
+        const anyUpdated = allTableActiveSources.some((src) => {
+          const ds = schema.daily_source_runs.find(
+            (d) => d.price_table_id === priceTableId && d.table_source_id === src.id && d.run_date === todayStr
+          );
+          return Boolean(ds && (ds.status === 'UPDATED' || ds.status === 'DONE' || ds.fresh));
+        });
+        dailyTable.status = anyUpdated ? 'COMPLETED' : 'FAILED';
+        dailyTable.completed_at = new Date().toISOString();
+      }
+    }
+
+    runRecord.sources_updated = updatedSourcesInThisRun;
+    runRecord.details = {
+      forced: isForced,
+      force_date: Boolean(options.forceDate),
+      bypass_price_guard: Boolean(options.bypassPriceGuard),
+      newly_extracted_count: newlyExtractedRecordsCount,
+      has_price_changes: hasPriceChanges,
+      wordpress_status: wpStatus,
+      wordpress_updated: wpUpdatedCount,
+      wordpress_failed: wpFailedCount,
+      wordpress_message: wpMessage,
+      blocked_by_price_guard: blockedCount,
+      published: didPublishToWordPress
+    };
 
     if (options.specificSourceId && scrapeResults.length > 0) {
       const singleRes = scrapeResults[0].res;

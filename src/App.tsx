@@ -349,24 +349,51 @@ export default function App() {
   };
 
   // Action Handlers
-  const handleRunTable = async (tableId: number) => {
+  const handleRunTable = async (
+    tableId: number,
+    options?: { forceDate?: boolean; bypassPriceGuard?: boolean }
+  ) => {
+    const isForced = Boolean(options?.forceDate || options?.bypassPriceGuard);
     try {
-      showToast('اجرای جدول قیمت آغاز شد...', 'info');
-      const res = await fetch(`/api/price-tables/${tableId}/run`, { method: 'POST' });
+      showToast(
+        isForced
+          ? 'در حال دریافت و اعمال بدون شرط قیمت‌های جدول روی سایت مقصد...'
+          : 'اجرای جدول قیمت آغاز شد...',
+        'info'
+      );
+      const res = await fetch(`/api/price-tables/${tableId}/run`, {
+        method: 'POST',
+        headers: {
+          ...getAuthHeaders(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          forceDate: Boolean(options?.forceDate),
+          bypassPriceGuard: Boolean(options?.bypassPriceGuard)
+        })
+      });
       const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'خطا در اجرای جدول');
-      showToast('اجرای جدول با موفقیت به پایان رسید');
+      const toastType =
+        data.wordpress_status === 'FAILED' ? 'error' : 'success';
+      showToast(data.message || 'اجرای جدول با موفقیت به پایان رسید', toastType);
       loadAllData();
+      return data;
     } catch (err: any) {
       showToast(err.message, 'error');
     }
   };
 
-  const handleRunSource = async (sourceId: number, forceDate: boolean = false) => {
+  const handleRunSource = async (
+    sourceId: number,
+    forceDate: boolean = false,
+    bypassPriceGuard?: boolean
+  ) => {
+    const effectiveBypass = bypassPriceGuard !== undefined ? bypassPriceGuard : forceDate;
     try {
       showToast(
         forceDate
-          ? 'در حال استخراج و ثبت اجباری قیمت‌های این منبع (بدون شرط تاریخ)...'
+          ? 'در حال دریافت و اعمال بدون شرط قیمت‌های این منبع روی سایت مقصد...'
           : 'در حال اجرای تست استخراج این منبع...',
         'info'
       );
@@ -376,7 +403,7 @@ export default function App() {
           ...getAuthHeaders(),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ forceDate })
+        body: JSON.stringify({ forceDate, bypassPriceGuard: effectiveBypass })
       });
       const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'خطا در برقراری ارتباط با سرور');
@@ -389,18 +416,10 @@ export default function App() {
       } else if (!data.success || data.source_status === 'FAILED') {
         const errMsg = data.last_error || data.error || 'المان‌های قیمت یا تاریخ استخراج نشدند';
         showToast(`خطا در استخراج منبع: ${errMsg}`, 'error');
+      } else if (data.wordpress_status === 'FAILED') {
+        showToast(data.message || 'قیمت‌ها استخراج شدند اما ارسال به سایت مقصد ناموفق بود', 'error');
       } else {
-        const count = data.products_extracted ?? 0;
-        showToast(
-          forceDate
-            ? (count > 0
-                ? `استخراج و ثبت اجباری منبع با موفقیت انجام شد (${count} محصول ثبت و قیمت‌ها محاسبه شدند)`
-                : 'استخراج منبع با موفقیت انجام شد')
-            : (count > 0
-                ? `استخراج منبع با موفقیت انجام شد (${count} محصول بروزرسانی شد)`
-                : 'استخراج منبع با موفقیت انجام شد'),
-          'success'
-        );
+        showToast(data.message || 'استخراج منبع با موفقیت انجام شد', 'success');
       }
       loadAllData();
       return data;

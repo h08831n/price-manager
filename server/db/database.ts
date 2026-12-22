@@ -308,7 +308,16 @@ export class DatabaseManager {
       wordpress_url: secrets.wordpress_url || process.env.WORDPRESS_URL || 'http://localhost:3000/api/mock-wordpress',
       wordpress_api_token: secrets.wordpress_api_token || process.env.WORDPRESS_API_TOKEN || 'secure-test-token-xyz',
       timezone: process.env.TZ || 'Asia/Tehran',
-      admin_password: secrets.admin_password || process.env.ADMIN_PASSWORD || 'admin123'
+      admin_password: secrets.admin_password || process.env.ADMIN_PASSWORD || 'admin123',
+      proxy_enabled: false,
+      proxy_rotation_strategy: 'ROUND_ROBIN',
+      proxy_auto_fetch_enabled: true,
+      proxy_providers: ['proxyscrape_http', 'geonode_http', 'speedx_http', 'proxyscrape_socks5'],
+      proxy_custom_list: '',
+      proxy_custom_feed_urls: '',
+      proxy_max_retries: 4,
+      proxy_fallback_direct: true,
+      proxy_verify_before_use: true
     };
   }
 

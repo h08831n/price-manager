@@ -76,8 +76,8 @@ interface AppContextType {
   handleSavePageAction: (action: Partial<PageAction>) => Promise<any>;
   handleDeletePageAction: (id: number) => Promise<void>;
   handleClearTableSourceActions: (tableSourceId: number) => Promise<void>;
-  handleRunTable: (tableId: number) => Promise<void>;
-  handleRunSource: (sourceId: number, forceDate?: boolean) => Promise<any>;
+  handleRunTable: (tableId: number, options?: { forceDate?: boolean; bypassPriceGuard?: boolean }) => Promise<any>;
+  handleRunSource: (sourceId: number, forceDate?: boolean, bypassPriceGuard?: boolean) => Promise<any>;
   handleRetryPublish: (revisionId: number) => Promise<void>;
   handleSaveSettings: (newSettings: Partial<GlobalSettings>) => Promise<void>;
   handleExport: (entity: string) => void;
@@ -593,27 +593,52 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const handleRunTable = async (tableId: number) => {
+  const handleRunTable = async (
+    tableId: number,
+    options?: { forceDate?: boolean; bypassPriceGuard?: boolean }
+  ) => {
+    const isForced = Boolean(options?.forceDate || options?.bypassPriceGuard);
     try {
-      showToast('در حال اجرای فرآیند استخراج سراسری جدول...', 'info');
+      showToast(
+        isForced
+          ? 'در حال دریافت و اعمال بدون شرط قیمت‌های جدول روی سایت مقصد...'
+          : 'در حال اجرای فرآیند استخراج سراسری جدول...',
+        'info'
+      );
       const res = await fetch(`/api/price-tables/${tableId}/run`, {
         method: 'POST',
-        headers: getAuthHeaders()
+        headers: {
+          ...getAuthHeaders(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          forceDate: Boolean(options?.forceDate),
+          bypassPriceGuard: Boolean(options?.bypassPriceGuard)
+        })
       });
       const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'خطا در اجرای جدول قیمت');
-      showToast(data.message || 'اجرای استخراج جدول با موفقیت پایان یافت');
+      showToast(
+        data.message || 'اجرای استخراج جدول با موفقیت پایان یافت',
+        data.wordpress_status === 'FAILED' ? 'error' : 'success'
+      );
       await refreshData();
+      return data;
     } catch (err: any) {
       showToast(err.message, 'error');
     }
   };
 
-  const handleRunSource = async (sourceId: number, forceDate: boolean = false) => {
+  const handleRunSource = async (
+    sourceId: number,
+    forceDate: boolean = false,
+    bypassPriceGuard?: boolean
+  ) => {
+    const effectiveBypass = bypassPriceGuard !== undefined ? bypassPriceGuard : forceDate;
     try {
       showToast(
         forceDate
-          ? 'در حال استخراج و ثبت اجباری قیمت‌های این منبع (بدون شرط تاریخ)...'
+          ? 'در حال دریافت و اعمال بدون شرط قیمت‌های این منبع روی سایت مقصد...'
           : 'در حال اجرای تست استخراج این منبع...',
         'info'
       );
@@ -623,7 +648,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           ...getAuthHeaders(),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ forceDate })
+        body: JSON.stringify({ forceDate, bypassPriceGuard: effectiveBypass })
       });
       const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'خطا در برقراری ارتباط با سرور');
@@ -636,18 +661,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           `صفحه بررسی شد اما تاریخ بروزرسانی امروز نیست (${data.last_update_text || 'تاریخ قدیمی'})`,
           'info'
         );
+      } else if (data.wordpress_status === 'FAILED') {
+        showToast(data.message || 'قیمت‌ها استخراج شدند اما ارسال به سایت مقصد ناموفق بود', 'error');
       } else {
-        const count = data.products_extracted ?? 0;
-        showToast(
-          forceDate
-            ? (count > 0
-                ? `استخراج و ثبت اجباری انجام شد (${count} محصول ثبت و قیمت‌ها محاسبه شدند)`
-                : 'منبع بررسی شد و شرط تاریخ نادیده گرفته شد')
-            : (count > 0
-                ? `استخراج منبع با موفقیت انجام شد (${count} محصول خوانده شد)`
-                : 'استخراج منبع با موفقیت انجام شد'),
-          'success'
-        );
+        showToast(data.message || 'استخراج منبع با موفقیت انجام شد', 'success');
       }
       await refreshData();
       return data;

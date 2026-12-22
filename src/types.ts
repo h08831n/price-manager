@@ -98,12 +98,15 @@ export interface Product {
 }
 
 export type ScrapeMethod = 'FETCH' | 'PLAYWRIGHT';
+export type ProxyMode = 'INHERIT' | 'ALWAYS' | 'NEVER';
+export type ProxyRotationStrategy = 'ROUND_ROBIN' | 'RANDOM';
 
 export interface Site {
   id: number;
   name: string;
   base_url: string;
   scrape_method: ScrapeMethod;
+  proxy_mode?: ProxyMode;
   browser: 'Chromium';
   timeout: number; // in seconds
   wait_after_load: number; // in milliseconds
@@ -386,6 +389,16 @@ export interface GlobalSettings {
   admin_password?: string;
   default_timeout?: number;
   default_wait_after_load?: number;
+  // Proxy Rotation & Free Proxy Pool Settings
+  proxy_enabled?: boolean;
+  proxy_rotation_strategy?: ProxyRotationStrategy;
+  proxy_auto_fetch_enabled?: boolean;
+  proxy_providers?: string[];
+  proxy_custom_list?: string;
+  proxy_custom_feed_urls?: string;
+  proxy_max_retries?: number;
+  proxy_fallback_direct?: boolean;
+  proxy_verify_before_use?: boolean;
 }
 
 export interface ConfigHistory {

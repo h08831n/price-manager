@@ -9,6 +9,12 @@ import { parseProductPrice } from './priceParser';
 import { TableSource, SourcePage, ProductSelector, PageAction, Site } from '../../src/types';
 import { loadSourcePage, LoadedPage, PageActionError } from './pageLoader';
 import { resolveEffectivePageActions } from './pageActions';
+import {
+  proxyManager,
+  fetchHtmlViaProxy,
+  maskProxyUrl,
+  getRotatingUserAgent
+} from './proxyManager';
 
 const SNAPSHOTS_DIR = path.join(process.cwd(), 'data', 'snapshots');
 const SCREENSHOTS_DIR = path.join(process.cwd(), 'data', 'screenshots');
@@ -69,14 +75,7 @@ export interface SourceScrapeResult {
   duration_ms: number;
 }
 
-export async function fetchHtmlForUrl(url: string, timeoutMs: number = 30000): Promise<string> {
-  // 1. Check if it is a local fixture URL (e.g. /fixtures/source-a.html or http://localhost:3000/fixtures/source-a.html)
-  const fixtureMatch = url.match(/\/fixtures\/([^\/\?#]+)/);
-  if (fixtureMatch && FIXTURE_PAGES[fixtureMatch[1]]) {
-    return FIXTURE_PAGES[fixtureMatch[1]];
-  }
-
-  // 2. Otherwise perform real fetch with abort timeout
+async function directFetchHtml(url: string, timeoutMs: number): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -84,9 +83,8 @@ export async function fetchHtmlForUrl(url: string, timeoutMs: number = 30000): P
     const response = await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept-Language': 'fa,en-US;q=0.9,en;q=0.8'
+        'User-Agent': getRotatingUserAgent(),
+        'Accept-Language': 'fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7'
       }
     });
 
@@ -104,6 +102,58 @@ export async function fetchHtmlForUrl(url: string, timeoutMs: number = 30000): P
     }
     throw err;
   }
+}
+
+export async function fetchHtmlForUrl(
+  url: string,
+  timeoutMs: number = 30000,
+  options?: { site?: Partial<Site> | null; forceDirect?: boolean; onProxyUsed?: (maskedProxy: string) => void }
+): Promise<string> {
+  // 1. Check if it is a local fixture URL (e.g. /fixtures/source-a.html or http://localhost:3000/fixtures/source-a.html)
+  const fixtureMatch = url.match(/\/fixtures\/([^\/\?#]+)/);
+  if (fixtureMatch && FIXTURE_PAGES[fixtureMatch[1]]) {
+    return FIXTURE_PAGES[fixtureMatch[1]];
+  }
+
+  // 2. Proxy rotation path when enabled globally or on this site
+  if (!options?.forceDirect && proxyManager.shouldUseProxyForSite(options?.site)) {
+    const cfg = proxyManager.getProxySettings();
+    const proxies = await proxyManager.acquireProxiesForAttempt(cfg.maxRetries, { allowSocks4: false });
+    const errors: string[] = [];
+
+    for (const proxy of proxies) {
+      const masked = maskProxyUrl(proxy);
+      const attemptStart = Date.now();
+      try {
+        const perProxyTimeout = Math.min(timeoutMs, 18000);
+        const res = await fetchHtmlViaProxy(url, perProxyTimeout, proxy);
+        if (res.status >= 200 && res.status < 400 && res.text) {
+          proxyManager.markProxySuccess(proxy, Date.now() - attemptStart);
+          options?.onProxyUsed?.(masked);
+          console.log(`[Proxy FETCH] Loaded ${url} via ${masked} in ${Date.now() - attemptStart}ms`);
+          return res.text;
+        }
+        proxyManager.markProxyFailed(proxy);
+        errors.push(`${masked}: HTTP ${res.status}`);
+      } catch (err: any) {
+        proxyManager.markProxyFailed(proxy);
+        errors.push(`${masked}: ${err?.name === 'AbortError' ? 'Timeout' : err?.message || 'Error'}`);
+      }
+    }
+
+    if (!cfg.fallbackDirect) {
+      throw new Error(
+        proxies.length === 0
+          ? 'پروکسی سالمی در استخر موجود نیست (اتصال مستقیم نیز غیرفعال است).'
+          : `بارگذاری صفحه با ${proxies.length} پروکسی ناموفق بود: ${errors.slice(0, 3).join(' | ')}`
+      );
+    }
+
+    console.warn(`[Proxy FETCH] All ${proxies.length} proxy attempts failed for ${url}; falling back to direct connection.`);
+  }
+
+  // 3. Direct fetch fallback / default
+  return directFetchHtml(url, timeoutMs);
 }
 
 export async function scrapeTableSource(
@@ -182,6 +232,15 @@ export async function scrapeTableSource(
 
     // Single page load for this table source
     loadedPage = await loadSourcePage(url, site, actions, timeoutMs, preloadedHtml);
+
+    if (loadedPage.proxyUsed) {
+      db.log(
+        'INFO',
+        `صفحه با موفقیت از طریق پروکسی ${loadedPage.proxyUsed} بارگذاری شد.`,
+        { url, proxy: loadedPage.proxyUsed, scrape_method: loadedPage.scrapeMethod },
+        { run_id: runId, table_source_id: tableSource.id, site_id: tableSource.site_id }
+      );
+    }
 
     // 1. Table-Level Freshness Check (Rule 1 & Rule 2)
     if (tableSource.update_time_xpath && tableSource.update_time_xpath.trim()) {

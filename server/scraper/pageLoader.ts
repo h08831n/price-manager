@@ -6,6 +6,7 @@ import { Site, PageAction, ScrapeMethod } from '../../src/types';
 import { extractXPathFromHtml, XPathResult } from './xpathExtractor';
 import { fetchHtmlForUrl } from './engine';
 import { createPlaywrightContext } from './playwrightBrowserManager';
+import { proxyManager, toPlaywrightProxy, maskProxyUrl, ParsedProxy } from './proxyManager';
 
 const SNAPSHOTS_DIR = path.join(process.cwd(), 'data', 'snapshots');
 const SCREENSHOTS_DIR = path.join(process.cwd(), 'data', 'screenshots');
@@ -17,6 +18,7 @@ export interface LoadedPage {
   url: string;
   scrapeMethod: ScrapeMethod;
   content: string;
+  proxyUsed?: string;
   evaluateXPath(xpathQuery: string): Promise<XPathResult>;
   captureSnapshot(contextName: string): Promise<{ htmlPath: string; screenshotPath: string }>;
   close(): Promise<void>;
@@ -48,10 +50,12 @@ export class FetchLoadedPage implements LoadedPage {
   url: string;
   scrapeMethod: ScrapeMethod = 'FETCH';
   content: string;
+  proxyUsed?: string;
 
-  constructor(url: string, content: string) {
+  constructor(url: string, content: string, proxyUsed?: string) {
     this.url = url;
     this.content = content;
+    this.proxyUsed = proxyUsed;
   }
 
   async evaluateXPath(xpathQuery: string): Promise<XPathResult> {
@@ -86,14 +90,16 @@ export class PlaywrightLoadedPage implements LoadedPage {
   url: string;
   scrapeMethod: ScrapeMethod = 'PLAYWRIGHT';
   content: string;
+  proxyUsed?: string;
   private page: Page;
   private context: BrowserContext;
 
-  constructor(url: string, content: string, page: Page, context: BrowserContext) {
+  constructor(url: string, content: string, page: Page, context: BrowserContext, proxyUsed?: string) {
     this.url = url;
     this.content = content;
     this.page = page;
     this.context = context;
+    this.proxyUsed = proxyUsed;
   }
 
   async evaluateXPath(xpathQuery: string): Promise<XPathResult> {
@@ -276,6 +282,90 @@ export async function executePlaywrightActions(page: Page, actions: PageAction[]
   }
 }
 
+async function openSinglePlaywrightPage(
+  url: string,
+  site: Site,
+  actions: PageAction[],
+  timeoutMs: number,
+  preloadedHtml?: string,
+  proxy?: ParsedProxy
+): Promise<PlaywrightLoadedPage> {
+  let context: BrowserContext | null = null;
+  let page: Page | null = null;
+  const maskedProxy = proxy ? maskProxyUrl(proxy) : undefined;
+  const startTime = Date.now();
+
+  try {
+    context = await createPlaywrightContext(
+      proxy ? { proxy: toPlaywrightProxy(proxy) } : undefined
+    );
+    page = await context.newPage();
+    page.setDefaultTimeout(timeoutMs);
+
+    if (preloadedHtml) {
+      await page.setContent(preloadedHtml, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+    } else {
+      // Abort heavy media/font requests when going through slower proxies to speed up load dramatically
+      if (proxy) {
+        await page.route('**/*', (route) => {
+          const rtype = route.request().resourceType();
+          if (rtype === 'media' || rtype === 'font' || rtype === 'image') {
+            return route.abort();
+          }
+          return route.continue();
+        });
+      }
+
+      const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+      const status = response?.status() ?? 200;
+      if (proxy && (status === 403 || status === 407 || status === 429 || status === 502 || status === 503)) {
+        throw new Error(`HTTP ${status} از طریق پروکسی ${maskedProxy}`);
+      }
+    }
+
+    // Try waiting for networkidle to let dynamic SPAs (Next.js, React) finish client hydration
+    try {
+      await page.waitForLoadState('networkidle', { timeout: Math.min(timeoutMs, 5000) });
+    } catch {
+      // networkidle timeout is non-fatal
+    }
+
+    // If site has wait_after_load
+    if (site.wait_after_load && site.wait_after_load > 0) {
+      await page.waitForTimeout(Math.min(site.wait_after_load, 10000));
+    }
+
+    // Execute Page Actions on live Playwright page
+    if (actions.length > 0) {
+      await executePlaywrightActions(page, actions);
+    }
+
+    // Grab fully rendered HTML
+    const renderedHtml = await page.content();
+    if (proxy) {
+      proxyManager.markProxySuccess(proxy, Date.now() - startTime);
+      console.log(`[Proxy PLAYWRIGHT] Loaded ${url} via ${maskedProxy} in ${Date.now() - startTime}ms`);
+    }
+    return new PlaywrightLoadedPage(url, renderedHtml, page, context, maskedProxy);
+  } catch (err: any) {
+    if (err instanceof PageActionError && page && context) {
+      let currentHtml = '';
+      try {
+        currentHtml = await page.content();
+      } catch {
+        currentHtml = '<html><body>خطای تعامل صفحه</body></html>';
+      }
+      const loaded = new PlaywrightLoadedPage(url, currentHtml, page, context, maskedProxy);
+      (err as any).loadedPage = loaded;
+      throw err;
+    }
+
+    if (page) await page.close().catch(() => {});
+    if (context) await context.close().catch(() => {});
+    throw err;
+  }
+}
+
 export async function loadSourcePage(
   url: string,
   site: Site,
@@ -284,71 +374,89 @@ export async function loadSourcePage(
   preloadedHtml?: string
 ): Promise<LoadedPage> {
   const method: ScrapeMethod = site.scrape_method === 'PLAYWRIGHT' ? 'PLAYWRIGHT' : 'FETCH';
+  const isFixtureUrl = /\/fixtures\/[^\/\?#]+/.test(url);
 
   if (method === 'PLAYWRIGHT') {
-    let context: BrowserContext | null = null;
-    let page: Page | null = null;
-    try {
-      context = await createPlaywrightContext();
-      page = await context.newPage();
-      page.setDefaultTimeout(timeoutMs);
+    const useProxy = !preloadedHtml && !isFixtureUrl && proxyManager.shouldUseProxyForSite(site);
 
-      if (preloadedHtml) {
-        await page.setContent(preloadedHtml, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
-      } else {
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
-      }
+    if (useProxy) {
+      const cfg = proxyManager.getProxySettings();
+      const proxies = await proxyManager.acquireProxiesForAttempt(cfg.maxRetries, { allowSocks4: true });
+      const proxyErrors: string[] = [];
 
-      // Try waiting for networkidle to let dynamic SPAs (Next.js, React) finish client hydration
-      try {
-        await page.waitForLoadState('networkidle', { timeout: Math.min(timeoutMs, 5000) });
-      } catch {
-        // networkidle timeout is non-fatal
-      }
-
-      // If site has wait_after_load
-      if (site.wait_after_load && site.wait_after_load > 0) {
-        await page.waitForTimeout(Math.min(site.wait_after_load, 10000));
-      }
-
-      // Execute Page Actions on live Playwright page
-      if (actions.length > 0) {
-        await executePlaywrightActions(page, actions);
-      }
-
-      // Grab fully rendered HTML
-      const renderedHtml = await page.content();
-      return new PlaywrightLoadedPage(url, renderedHtml, page, context);
-    } catch (err: any) {
-      if (err instanceof PageActionError && page && context) {
-        let currentHtml = '';
+      for (const proxy of proxies) {
+        const masked = maskProxyUrl(proxy);
         try {
-          currentHtml = await page.content();
-        } catch {
-          currentHtml = '<html><body>خطای تعامل صفحه</body></html>';
+          const perProxyTimeout = Math.min(timeoutMs, 20000);
+          return await openSinglePlaywrightPage(url, site, actions, perProxyTimeout, undefined, proxy);
+        } catch (err: any) {
+          if (err instanceof PageActionError) {
+            throw err;
+          }
+          const errMsg = err?.message || '';
+          const isBrowserLaunchFailure =
+            errMsg.includes('browserType.launch') ||
+            errMsg.includes("Executable doesn't exist") ||
+            errMsg.includes('Failed to launch Playwright') ||
+            errMsg.includes('spawn');
+
+          if (isBrowserLaunchFailure) {
+            console.warn(`[PageLoader] مرورگر Playwright در دسترس نیست (${errMsg.split('\n')[0]}). جابجایی خودکار به روش FETCH با پروکسی برای ${url}`);
+            let usedProxy: string | undefined;
+            const html = await fetchHtmlForUrl(url, timeoutMs, {
+              site,
+              onProxyUsed: (p) => {
+                usedProxy = p;
+              }
+            });
+            return new FetchLoadedPage(url, html, usedProxy);
+          }
+
+          proxyManager.markProxyFailed(proxy);
+          proxyErrors.push(`${masked}: ${errMsg.split('\n')[0]}`);
+          console.warn(`[Proxy PLAYWRIGHT] Failed via ${masked} for ${url}: ${errMsg.split('\n')[0]}`);
         }
-        const loaded = new PlaywrightLoadedPage(url, currentHtml, page, context);
-        (err as any).loadedPage = loaded;
-        throw err;
-      } else {
-        // Clean up in case of error during page setup
-        if (page) await page.close().catch(() => {});
-        if (context) await context.close().catch(() => {});
       }
 
-      // If browser failed to launch or executable missing, gracefully fallback to FETCH
+      if (!cfg.fallbackDirect) {
+        throw new Error(
+          proxies.length === 0
+            ? 'هیچ پروکسی سالمی در استخر موجود نیست (برای اتصال مجدد دکمه دریافت پروکسی رایگان را بزنید یا پروکسی دستی اضافه کنید).'
+            : `بارگذاری صفحه با ${proxies.length} پروکسی مختلف ناموفق بود: ${proxyErrors.slice(0, 3).join(' | ')}`
+        );
+      }
+
+      console.warn(`[Proxy PLAYWRIGHT] All ${proxies.length} proxy attempts failed for ${url}; falling back to direct load.`);
+    }
+
+    // Direct Playwright load (or fallback after proxies failed)
+    try {
+      return await openSinglePlaywrightPage(url, site, actions, timeoutMs, preloadedHtml, undefined);
+    } catch (err: any) {
+      if (err instanceof PageActionError) {
+        throw err;
+      }
+
       const errMsg = err?.message || '';
       const isBrowserLaunchFailure =
         errMsg.includes('browserType.launch') ||
-        errMsg.includes('Executable doesn\'t exist') ||
+        errMsg.includes("Executable doesn't exist") ||
         errMsg.includes('Failed to launch Playwright') ||
         errMsg.includes('closed') ||
         errMsg.includes('spawn');
 
       if (isBrowserLaunchFailure) {
         console.warn(`[PageLoader] مرورگر Playwright در دسترس نیست (${errMsg.split('\n')[0]}). جابجایی خودکار به روش FETCH برای ${url}`);
-        const html = preloadedHtml || (await fetchHtmlForUrl(url, timeoutMs));
-        return new FetchLoadedPage(url, html);
+        let usedProxy: string | undefined;
+        const html =
+          preloadedHtml ||
+          (await fetchHtmlForUrl(url, timeoutMs, {
+            site,
+            onProxyUsed: (p) => {
+              usedProxy = p;
+            }
+          }));
+        return new FetchLoadedPage(url, html, usedProxy);
       }
 
       throw err;
@@ -366,7 +474,15 @@ export async function loadSourcePage(
       );
     }
 
-    const html = preloadedHtml || (await fetchHtmlForUrl(url, timeoutMs));
-    return new FetchLoadedPage(url, html);
+    let usedProxy: string | undefined;
+    const html =
+      preloadedHtml ||
+      (await fetchHtmlForUrl(url, timeoutMs, {
+        site,
+        onProxyUsed: (p) => {
+          usedProxy = p;
+        }
+      }));
+    return new FetchLoadedPage(url, html, usedProxy);
   }
 }

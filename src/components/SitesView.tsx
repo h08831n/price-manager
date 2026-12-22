@@ -289,6 +289,24 @@ export const SitesView: React.FC<SitesViewProps> = ({
                 <span>تأخیر بعد از بارگذاری:</span>
                 <span className="font-semibold text-gray-900 font-mono">{currentSite.wait_after_load} میلی‌ثانیه</span>
               </div>
+              <div className="flex justify-between py-1 border-b border-gray-50 items-center">
+                <span>سیاست پروکسی:</span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                    currentSite.proxy_mode === 'ALWAYS'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : currentSite.proxy_mode === 'NEVER'
+                      ? 'bg-gray-100 text-gray-700 border-gray-200'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {currentSite.proxy_mode === 'ALWAYS'
+                    ? 'همیشه با پروکسی چرخشی'
+                    : currentSite.proxy_mode === 'NEVER'
+                    ? 'همیشه مستقیم (بدون پروکسی)'
+                    : 'پیروی از تنظیم سراسری'}
+                </span>
+              </div>
               <div className="flex justify-between py-1 border-b border-gray-50">
                 <span>وضعیت سایت:</span>
                 <span className={`font-semibold ${currentSite.active ? 'text-emerald-700' : 'text-gray-500'}`}>
@@ -512,6 +530,26 @@ export const SitesView: React.FC<SitesViewProps> = ({
                 >
                   <option value="PLAYWRIGHT">Playwright (مرورگر زنده - مناسب سایت‌های جاوااسکریپتی)</option>
                   <option value="FETCH">FETCH (درخواست سریع HTTP - فقط سایت‌های بدون جاوااسکریپت پویا)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-gray-700 font-semibold mb-1">
+                  سیاست استفاده از پروکسی و چرخش IP (Proxy Mode)
+                </label>
+                <select
+                  value={editingSite.proxy_mode || 'INHERIT'}
+                  onChange={(e) =>
+                    setEditingSite({
+                      ...editingSite,
+                      proxy_mode: e.target.value as 'INHERIT' | 'ALWAYS' | 'NEVER'
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded focus:bg-white focus:outline-none focus:border-slate-800"
+                >
+                  <option value="INHERIT">پیروی از تنظیم سراسری سیستم (پیش‌فرض)</option>
+                  <option value="ALWAYS">همیشه با پروکسی چرخشی (مناسب سایت‌هایی که IP را بلاک می‌کنند)</option>
+                  <option value="NEVER">همیشه اتصال مستقیم (بدون پروکسی)</option>
                 </select>
               </div>
 

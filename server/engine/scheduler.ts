@@ -2,6 +2,28 @@
 import { db } from '../db/database';
 import { executePriceTable } from './tableExecution';
 
+function getTimeInTimezone(date: Date, timeZone: string): { timeStr: string; dayOfWeek: number } {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone || 'Asia/Tehran',
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      weekday: 'short'
+    }).formatToParts(date);
+    const hourRaw = parts.find((p) => p.type === 'hour')?.value || '00';
+    const hour = hourRaw === '24' ? '00' : hourRaw.padStart(2, '0');
+    const minute = (parts.find((p) => p.type === 'minute')?.value || '00').padStart(2, '0');
+    const weekday = parts.find((p) => p.type === 'weekday')?.value || 'Mon';
+    const weekdayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return { timeStr: `${hour}:${minute}`, dayOfWeek: weekdayMap[weekday] ?? date.getDay() };
+  } catch {
+    const h = String(date.getHours()).padStart(2, '0');
+    const m = String(date.getMinutes()).padStart(2, '0');
+    return { timeStr: `${h}:${m}`, dayOfWeek: date.getDay() };
+  }
+}
+
 export class SchedulerWorker {
   private timer: NodeJS.Timeout | null = null;
   private isTickRunning = false;
@@ -34,17 +56,13 @@ export class SchedulerWorker {
       const schema = db.getSchema();
       const settings = schema.global_settings;
       const now = new Date();
+      const { timeStr: currentTimeStr, dayOfWeek } = getTimeInTimezone(now, settings.timezone || 'Asia/Tehran');
 
-      // Check Friday rule
-      const dayOfWeek = now.getDay(); // 0 is Sunday, 5 is Friday
+      // Check Friday rule (0 is Sunday, 5 is Friday)
       if (dayOfWeek === 5 && !settings.friday_enabled) {
         return; // Friday disabled
       }
 
-      // Format current time HH:mm
-      const currentHours = String(now.getHours()).padStart(2, '0');
-      const currentMinutes = String(now.getMinutes()).padStart(2, '0');
-      const currentTimeStr = `${currentHours}:${currentMinutes}`;
       const todayDateStr = now.toISOString().split('T')[0];
 
       // Working hours check
@@ -73,8 +91,40 @@ export class SchedulerWorker {
           db.save();
         }
 
-        // If table completed or failed, skip
-        if (dailyTable.status === 'COMPLETED') continue;
+        // If table already completed or exhausted today, skip
+        if (dailyTable.status === 'COMPLETED' || dailyTable.status === 'FAILED') continue;
+
+        const activeSources = schema.table_sources.filter(
+          (ts) => ts.price_table_id === table.id && ts.active
+        );
+        if (activeSources.length === 0) continue;
+
+        const sourceStates = activeSources.map((source) => ({
+          source,
+          ds: schema.daily_source_runs.find(
+            (d) => d.price_table_id === table.id && d.table_source_id === source.id && d.run_date === todayDateStr
+          )
+        }));
+
+        // Sources that still need checking today:
+        // Never re-run sources that have already UPDATED / DONE / fresh today — prevents repeated last_update_time updates until working_hours_end.
+        const pendingSources = sourceStates
+          .filter(({ source, ds }) => {
+            if (!ds) return true;
+            if (ds.status === 'UPDATED' || ds.status === 'DONE' || ds.fresh) return false;
+            const effectiveMax = source.max_attempts_override ?? table.max_attempts;
+            if (effectiveMax && ds.attempt_count >= effectiveMax) return false;
+            return ds.status === 'PENDING' || ds.status === 'NOT_UPDATED' || ds.status === 'FAILED';
+          })
+          .map(({ source }) => source);
+
+        if (pendingSources.length === 0) {
+          const anyUpdated = sourceStates.some(({ ds }) => ds && (ds.status === 'UPDATED' || ds.status === 'DONE' || ds.fresh));
+          dailyTable.status = anyUpdated ? 'COMPLETED' : 'FAILED';
+          dailyTable.completed_at = now.toISOString();
+          db.save();
+          continue;
+        }
 
         // 1. Initial Start Time Trigger (e.g. 11:00)
         if (dailyTable.attempt_count === 0 && currentTimeStr >= table.start_time) {
@@ -90,27 +140,15 @@ export class SchedulerWorker {
           continue;
         }
 
-        // 2. Retry Logic: Check if there are still pending sources for this table
-        const activeSources = schema.table_sources.filter(
-          (ts) => ts.price_table_id === table.id && ts.active
-        );
-
-        const pendingSources = activeSources.filter((source) => {
-          const ds = schema.daily_source_runs.find(
-            (d) => d.price_table_id === table.id && d.table_source_id === source.id && d.run_date === todayDateStr
-          );
-          if (!ds) return true;
-          return ds.status === 'PENDING' || ds.status === 'NOT_UPDATED' || (ds.fresh && source.recheck_enabled);
-        });
-
-        if (pendingSources.length === 0) {
-          dailyTable.status = 'COMPLETED';
+        // 2. Retry Logic: Only retry if under max_attempts and interval has passed
+        if (dailyTable.attempt_count >= table.max_attempts) {
+          const anyUpdated = sourceStates.some(({ ds }) => ds && (ds.status === 'UPDATED' || ds.status === 'DONE' || ds.fresh));
+          dailyTable.status = anyUpdated ? 'COMPLETED' : 'FAILED';
           dailyTable.completed_at = now.toISOString();
           db.save();
           continue;
         }
 
-        // Check if retry interval has passed
         if (dailyTable.last_attempt_at && dailyTable.attempt_count < table.max_attempts) {
           const lastAttemptTime = new Date(dailyTable.last_attempt_at).getTime();
           const intervalMs = (table.retry_interval_minutes || settings.default_retry_interval) * 60 * 1000;

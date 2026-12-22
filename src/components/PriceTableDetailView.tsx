@@ -58,8 +58,8 @@ interface PriceTableDetailViewProps {
   pageActions?: PageAction[];
   factories?: Factory[];
   onBack: () => void;
-  onRunTable: (tableId: number) => Promise<void>;
-  onRunSource: (sourceId: number, forceDate?: boolean) => Promise<any>;
+  onRunTable: (tableId: number, options?: { forceDate?: boolean; bypassPriceGuard?: boolean }) => Promise<any>;
+  onRunSource: (sourceId: number, forceDate?: boolean, bypassPriceGuard?: boolean) => Promise<any>;
   onSaveTable?: (table: Partial<PriceTable>) => Promise<void>;
   onDeleteTable?: (tableId: number) => Promise<void>;
   onSaveTableSource?: (data: Partial<TableSource> & { url?: string; new_url?: string }) => Promise<void>;
@@ -103,6 +103,7 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
   const [activeTab, setActiveTab] = useState<'sources' | 'prices' | 'settings'>('sources');
   const [priceSearchTerm, setPriceSearchTerm] = useState('');
   const [isRunning, setIsRunning] = useState(false);
+  const [isForceRunning, setIsForceRunning] = useState(false);
   const [runningSourceId, setRunningSourceId] = useState<number | null>(null);
   const [isDeleteTableModalOpen, setIsDeleteTableModalOpen] = useState(false);
   const [isDeletingTable, setIsDeletingTable] = useState(false);
@@ -175,7 +176,7 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
     site_id: sites[0]?.id || 1,
     url: '',
     update_time_xpath: '',
-    recheck_enabled: true,
+    recheck_enabled: false,
     active: true,
     max_attempts_override: '',
     retry_interval_override: '',
@@ -347,12 +348,20 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
     };
   };
 
-  const handleRunTable = async () => {
-    setIsRunning(true);
+  const handleRunTable = async (force: boolean = false) => {
+    if (force) {
+      setIsForceRunning(true);
+    } else {
+      setIsRunning(true);
+    }
     try {
-      await onRunTable(table.id);
+      await onRunTable(table.id, force ? { forceDate: true, bypassPriceGuard: true } : undefined);
     } finally {
-      setIsRunning(false);
+      if (force) {
+        setIsForceRunning(false);
+      } else {
+        setIsRunning(false);
+      }
     }
   };
 
@@ -402,8 +411,8 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
         }
       }
 
-      // 3. Now execute source run
-      const report = await onRunSource(sourceId, forceDate);
+      // 3. Now execute source run (when forceDate is true, also bypass Price Guard & apply to destination)
+      const report = await onRunSource(sourceId, forceDate, forceDate);
       if (report) {
         setSourceTestReports((prev) => ({ ...prev, [sourceId]: report }));
       }
@@ -511,7 +520,7 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
         site_id: sites[0]?.id || 1,
         url: '',
         update_time_xpath: '',
-        recheck_enabled: true,
+        recheck_enabled: false,
         active: true,
         max_attempts_override: '',
         retry_interval_override: '',
@@ -736,9 +745,21 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
           </button>
 
           <button
+            id={`btn-force-run-table-${table.id}`}
+            type="button"
+            onClick={() => handleRunTable(true)}
+            disabled={isRunning || isForceRunning}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-400 disabled:opacity-50 rounded-md transition-colors shadow-xs cursor-pointer"
+            title="دریافت قیمت از تمام منابع فعال جدول بدون شرط تاریخ و Price Guard و اعمال مستقیم روی سایت مقصد"
+          >
+            <Zap className={`w-3.5 h-3.5 text-amber-700 ${isForceRunning ? 'animate-pulse' : ''}`} />
+            <span>{isForceRunning ? 'در حال دریافت و اعمال...' : 'دریافت و اعمال بدون شرط'}</span>
+          </button>
+
+          <button
             id={`btn-run-full-table-${table.id}`}
-            onClick={handleRunTable}
-            disabled={isRunning}
+            onClick={() => handleRunTable(false)}
+            disabled={isRunning || isForceRunning}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 rounded-md transition-colors shadow-xs"
           >
             <Play className={`w-3.5 h-3.5 ${isRunning ? 'animate-spin' : ''}`} />
@@ -1093,8 +1114,19 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
 
               <button
                 type="button"
-                onClick={handleRunTable}
-                disabled={isRunning}
+                onClick={() => handleRunTable(true)}
+                disabled={isRunning || isForceRunning}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-400 disabled:opacity-50 rounded-md transition-colors shadow-xs shrink-0 cursor-pointer"
+                title="دریافت قیمت تمام منابع جدول بدون شرط تاریخ و Price Guard و اعمال مستقیم روی سایت مقصد"
+              >
+                <Zap className={`w-3 h-3 text-amber-700 ${isForceRunning ? 'animate-pulse' : ''}`} />
+                <span>{isForceRunning ? 'در حال اعمال...' : 'دریافت و اعمال بدون شرط'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleRunTable(false)}
+                disabled={isRunning || isForceRunning}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 rounded-md transition-colors shadow-xs shrink-0 cursor-pointer"
               >
                 <Play className={`w-3 h-3 ${isRunning ? 'animate-spin' : ''}`} />
@@ -1571,11 +1603,11 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
                           type="button"
                           onClick={() => handleRunSource(source.id, true)}
                           disabled={runningSourceId === source.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded shadow-xs disabled:opacity-50 transition-colors"
-                          title="استخراج و ثبت قیمت این منبع حتی در صورتی که تاریخ صفحه قدیمی باشد (ثبت دستی فوری)"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-400 rounded shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
+                          title="دریافت قیمت این منبع بدون شرط تاریخ و Price Guard و اعمال مستقیم روی سایت مقصد"
                         >
-                          <Zap className={`w-3 h-3 text-amber-600 ${runningSourceId === source.id ? 'animate-spin' : ''}`} />
-                          <span>ثبت قیمت بدون شرط تاریخ</span>
+                          <Zap className={`w-3 h-3 text-amber-700 ${runningSourceId === source.id ? 'animate-spin' : ''}`} />
+                          <span>دریافت و اعمال بدون شرط</span>
                         </button>
 
                         <button
@@ -1655,11 +1687,23 @@ export const PriceTableDetailView: React.FC<PriceTableDetailViewProps> = ({
                               : 'bg-amber-100 text-amber-800'
                           }`}>
                             {sourceTestReports[source.id].forced
-                              ? 'ثبت اجباری (شرط تاریخ نادیده گرفته شد)'
+                              ? 'ثبت و اعمال اجباری (بدون شرط تاریخ و Price Guard)'
                               : sourceTestReports[source.id].fresh
                               ? 'بروز امروز'
                               : 'قدیمی یا نامشخص'}
                           </span>
+                          {sourceTestReports[source.id].wordpress_status &&
+                            sourceTestReports[source.id].wordpress_status !== 'SKIPPED' && (
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                sourceTestReports[source.id].wordpress_status === 'SUCCESS'
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : 'bg-rose-100 text-rose-800 border border-rose-300'
+                              }`}>
+                                {sourceTestReports[source.id].wordpress_status === 'SUCCESS'
+                                  ? `اعمال در سایت مقصد: ${sourceTestReports[source.id].wordpress_updated ?? 0} محصول`
+                                  : `خطای ارسال به مقصد`}
+                              </span>
+                            )}
                         </div>
 
                         {/* Product Results */}
