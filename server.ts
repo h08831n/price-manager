@@ -57,6 +57,12 @@ async function startServer() {
     res.send('User-agent: *\nDisallow: /\n');
   });
 
+  // Explicitly return 410 Gone for any sitemap*.xml requests
+  app.all(/^\/sitemap.*\.xml$/i, (req, res) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex');
+    res.status(410).type('text/plain; charset=utf-8').send('Gone');
+  });
+
   // Seed initial data if empty
   seedInitialDataIfEmpty();
 
