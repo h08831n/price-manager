@@ -320,6 +320,10 @@ class PriceSystemSyncPlugin {
                     if (!is_wp_error($term_ids) && !empty($term_ids)) {
                         foreach ($term_ids as $tid) {
                             do_action('litespeed_purge_tax', intval($tid));
+                            $term_link = get_term_link(intval($tid), $tax);
+                            if (!is_wp_error($term_link) && !empty($term_link)) {
+                                do_action('litespeed_purge_url', $term_link);
+                            }
                         }
                     }
                 }
@@ -1322,7 +1326,6 @@ class PriceSystemSyncPlugin {
             try {
                 do_action('charting_price_after_insert', $post_id, $price, $price_table_id);
                 do_action('charting_price_record', $post_id, $price);
-                do_action('woocommerce_update_product', $post_id);
             } catch (\Throwable $e) {
                 // Non-fatal hook error
             }
